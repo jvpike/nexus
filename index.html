@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="nexus"><meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<title>nexus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: on-set tool, terse and precise, like a camera report sheet
+   IDEA: a film slate / camera report clipped to a board; each take is a row, each day a new sheet
+   PICTURE: the working log itself, slate-striped header with the day switcher, editor beside it
+   COLOUR and TYPE: white sheet, black ink, chroma-key green accent; Archivo wide for slate lettering
+   LAYOUT: tabs under a slate band; list left, editor right; stacks below 900px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1110);--card:light-dark(#f4f5f4,#181b19);--ink:light-dark(#111,#eef0ee);--mute:light-dark(#5d635f,#9aa39d);--rule:light-dark(#d9ddda,#2b302d);--key:light-dark(#00a33a,#2fd468);--keyink:light-dark(#fff,#062a12);--warn:#d4351c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.slate{background:#111;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(4vw,16px,env(safe-area-inset-right)) 0 max(4vw,16px,env(safe-area-inset-left))}
+.stripes{height:14px;background:repeating-linear-gradient(-45deg,#fff 0 18px,#111 18px 36px);margin:0 calc(-1*max(4vw,16px))}
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;padding-bottom:14px}
+h1{font-stretch:125%;font-weight:800;font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;letter-spacing:-.01em}
+h1{color:#fff;line-height:0}.logo{display:block;width:clamp(85px,10vw,125px);height:auto;mix-blend-mode:lighten;margin:-5px 0 -3px -4px}@media(max-width:600px){.logo{margin-left:-1px}}h1 .x{font-family:Syne,Archivo,sans-serif;font-weight:800;color:#2fd468;font-size:1.12em;font-stretch:normal;margin:0 .01em}
+.hf{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.hf label{display:grid;font-size:13px;color:#aab}
+.hf input,.hf select{background:#1c1f1d;border:1px solid #333;color:#fff;border-radius:6px;padding:8px 10px;font:16px Archivo,sans-serif;min-height:44px;width:clamp(120px,16vw,210px)}
+.hf input[type=date]{color-scheme:dark}
+.days{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:end;padding-bottom:16px}
+.days .arrow{background:#1c1f1d;border:1px solid #333;color:#fff;border-radius:6px;min-width:44px;min-height:44px;font:700 20px Archivo,sans-serif;cursor:pointer}
+.days .arrow:disabled{opacity:.35;cursor:default}
+.days #daySel{font-weight:700;font-stretch:112%;width:clamp(170px,22vw,260px)}
+.newday{background:#2fd468;color:#062a12;border:0;border-radius:6px;padding:8px 14px;font:700 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+.delday{background:none;border:1px solid #5a2a22;color:#ff8a76;border-radius:6px;padding:8px 14px;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+.delday:hover{background:#2a1512}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:40;padding:16px}.dlg.on{display:grid}
+.dlg>div{background:var(--bg);color:var(--ink);border-radius:12px;padding:22px;max-width:440px;width:100%;border-top:6px solid var(--warn);box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.dlg h2{margin:0 0 8px;font-stretch:112%;font-size:22px}.dlg p{margin:0 0 16px;color:var(--mute)}
+.btn.danger{background:var(--warn);border-color:var(--warn);color:#fff}
+.sync{font-size:13px;color:#9aa39d;margin-left:auto;align-self:center}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:0 max(4vw,16px);border-bottom:1px solid var(--rule)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:12px 14px;font:600 15px Archivo,sans-serif;color:var(--mute);cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--key)}
+main{padding:20px max(4vw,16px) 60px;max-width:1400px;margin:auto}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:end}
+input,select,textarea{font:16px Archivo,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--key);outline-offset:1px}
+.btn{background:var(--card);border:1px solid var(--rule);color:var(--ink);border-radius:6px;padding:8px 14px;font:600 15px Archivo,sans-serif;cursor:pointer;min-height:44px;white-space:nowrap}
+.btn.go{background:var(--key);border-color:var(--key);color:var(--keyink)}
+.btn.del{color:var(--warn)}
+.btn:disabled{opacity:.5;cursor:progress}
+label.btn{display:inline-flex;align-items:center}
+.search{flex:1 1 240px;display:flex;border:1px solid var(--rule);border-radius:6px;background:var(--bg);overflow:hidden}
+.search:focus-within{outline:3px solid var(--key);outline-offset:1px}
+.search input[type=search]{border:0;outline:0;flex:1;border-radius:0}
+.search label{display:flex;align-items:center;gap:6px;padding:0 12px;border-left:1px solid var(--rule);background:var(--card);font-size:14px;white-space:nowrap;cursor:pointer}
+.search label input{width:18px;min-height:18px;accent-color:var(--key)}
+.search label:has(input:checked){background:color-mix(in srgb,var(--key) 16%,var(--bg));font-weight:600}
+.list{border-top:2px solid var(--ink)}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:12px 8px;border-bottom:1px solid var(--rule);cursor:pointer;align-items:center}
+.row:hover{background:var(--card)}.row.sel{background:var(--card);box-shadow:inset 4px 0 var(--key)}
+.slt{font-stretch:112%;font-weight:800;font-size:20px;white-space:nowrap}
+.meta{font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tags{display:flex;gap:4px;flex-wrap:wrap;grid-column:2/4}
+.tag{font-size:12px;background:var(--card);border:1px solid var(--rule);border-radius:99px;padding:1px 8px}
+.tag.day{background:#111;color:#fff;border-color:#111}
+.circ{color:var(--key);font-weight:800}
+.ed{border:1px solid var(--rule);border-radius:10px;padding:18px;background:var(--bg)}
+.ed h2{font-stretch:112%;font-size:22px;margin:0 0 12px}
+.f{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.f label,.lbl{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+fieldset{border:1px solid var(--rule);border-radius:8px;margin:14px 0 0;padding:12px}
+legend{font-weight:700;padding:0 6px}
+.cam{border-left:4px solid var(--key);padding-left:12px;margin-top:12px}
+.camh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.checks{display:flex;flex-wrap:wrap;gap:6px}
+.checks label{display:flex;align-items:center;gap:6px;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:40px}
+.checks input{width:18px;min-height:18px;accent-color:var(--key)}
+.checks label:has(input:checked){border-color:var(--key);background:color-mix(in srgb,var(--key) 14%,transparent)}
+.drop{display:block;cursor:pointer;border:2px dashed var(--rule);border-radius:8px;padding:14px;text-align:center;color:var(--mute);font-size:14px}
+.drop.over{border-color:var(--key);background:color-mix(in srgb,var(--key) 10%,transparent)}
+.media{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.mi{border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--card);display:grid}
+.mi img,.mi video{width:100%;aspect-ratio:4/3;object-fit:cover;background:#000;display:block;cursor:zoom-in}
+.mi video{cursor:default}
+.mi input{border:0;border-top:1px solid var(--rule);border-radius:0;font-size:14px;min-height:38px}
+.mi .mrow{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 2px 8px;font-size:12px;color:var(--mute);gap:4px}
+.mi .mrow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .x{background:none;border:0;color:var(--warn);font:700 13px Archivo,sans-serif;cursor:pointer;min-height:36px;padding:0 8px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;place-items:center;z-index:20;padding:20px;cursor:zoom-out}
+.lb.on{display:grid}.lb img{max-width:100%;max-height:90vh;border-radius:4px}
+.dupw{margin-top:12px;border:1px solid var(--warn);border-left:6px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--bg));border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.dupw:empty{display:none}.dupw p{margin:0;flex:1 1 240px;font-size:15px}.dupw b{color:var(--warn)}
+.tag.dup{background:var(--warn);border-color:var(--warn);color:#fff;font-weight:700}
+.empty{padding:30px 10px;color:var(--mute);text-align:center}
+.note{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--rule);padding:7px 8px;text-align:left;vertical-align:top}th{border-bottom:2px solid var(--ink)}
+.crew td{padding:3px 4px}.crew input{min-height:38px;border-color:transparent;background:transparent;padding:6px}
+.crew input:hover,.crew input:focus{border-color:var(--rule);background:var(--bg)}
+.scroll{overflow-x:auto}
+.exp{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin:12px 0 20px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px;display:grid;gap:8px;align-content:start}
+.card h3{margin:0;font-size:17px;font-stretch:112%}
+.card p{margin:0;font-size:14px;color:var(--mute)}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600;min-height:32px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;display:none;gap:12px;align-items:center;z-index:30;max-width:92vw}
+.toast.on{display:flex}.toast button{background:none;border:0;color:#2fd468;font:700 15px Archivo,sans-serif;cursor:pointer}
+.pass{color:var(--key);font-weight:700}.fail{color:var(--warn);font-weight:700}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+h3{font-stretch:112%}
+@media(prefers-reduced-motion:no-preference){.row{transition:background .15s}}
+@media(max-width:600px){.sync{margin-left:0;width:100%}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.hbtn{background:none;border:1px solid #3a403c;color:#fff;border-radius:6px;padding:8px 14px;font:600 15px Archivo,sans-serif;min-height:44px;cursor:pointer;white-space:nowrap}
+.hbtn:hover{border-color:#2fd468;color:#2fd468}
+.hf .prodsel{font-weight:700;font-stretch:112%;width:clamp(200px,26vw,340px)}
+.top .sync{margin-left:auto}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:14px;margin-top:6px}
+.pcard{border:1px solid var(--rule);border-radius:10px;padding:14px;display:grid;gap:10px;align-content:start;background:var(--bg)}
+.pcard.cur{border-color:var(--key);box-shadow:inset 0 4px var(--key)}
+.pcard.arch{background:var(--card)}
+.pcard .note{margin:0}
+.f2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px}
+.dlg.ok>div{border-top-color:var(--key)}
+.btn.danger:disabled{opacity:.4;cursor:not-allowed}
+.bkbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;background:#0d2a17;color:#d9ffe6;padding:10px max(4vw,16px);border-bottom:1px solid #1f5c35}
+.bkbar[hidden]{display:none}.bkbar span{flex:1 1 260px;font-size:15px}
+.bkbar button{border-radius:6px;padding:8px 16px;font:700 15px Archivo,sans-serif;min-height:44px;cursor:pointer}
+#bkGo{background:#2fd468;color:#062a12;border:0}#bkLater{background:none;border:1px solid #3d7a52;color:#d9ffe6}
+.inst{background:#fff7d6;color:#3d3200;padding:10px max(4vw,16px);font-size:15px;border-bottom:1px solid #e8d98a}.inst[hidden]{display:none}
+.miss{width:100%;aspect-ratio:4/3;display:grid;place-items:center;background:var(--card);color:var(--mute);font-size:13px;text-align:center;padding:8px}
+.bkcard{margin-bottom:16px;max-width:760px}.bkcard select{max-width:320px}
+main{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="slate">
+  <div class="top">
+    <h1><img class="logo" src="nexus-logo.webp" alt="nexus" width="125" height="61"></h1>
+    <div class="hf">
+      <label>Production<select id="prodSel" class="prodsel"></select></label>
+      <button class="hbtn" id="prodNew">+ New Production</button>
+    </div>
+    <span class="sync" id="sync">Opening…</span>
+  </div>
+  <div class="days hf">
+    <button class="arrow" id="dPrev" aria-label="Previous shoot day">‹</button>
+    <label>Shoot Day<select id="daySel"></select></label>
+    <button class="arrow" id="dNext" aria-label="Next shoot day">›</button>
+    <label>Day Name<input id="dLabel"></label>
+    <label>Date<input id="dDate" type="date"></label>
+    <button class="newday" id="dAdd">+ New Shoot Day</button>
+    <button class="delday" id="dDel">Delete Day</button>
+  </div>
+  <div class="stripes"></div>
+</header>
+<div class="inst" id="inst" hidden><b>Install Nexus to keep your data safe and work offline:</b> tap the Share button in Safari, then <b>Add to Home Screen</b>, and open Nexus from its icon. In a normal Safari tab, Safari can clear its data after a week without a visit.</div>
+<div class="bkbar" id="bkbar" hidden><span id="bkState">Backup due</span><button id="bkGo">Back Up Now</button><button id="bkLater">Later</button></div>
+<nav role="tablist">
+  <button data-v="log" aria-selected="true">Shot Log</button>
+  <button data-v="report">Report and Export</button>
+  <button data-v="presets">Presets</button>
+  <button data-v="crew">Crew</button>
+  <button data-v="prods">Productions</button>
+  <button data-v="tests">Self-Test</button>
+</nav>
+
+<main>
+<section class="view on" id="v-log">
+  <div class="grid">
+    <div>
+      <div class="bar">
+        <button class="btn go" id="newShot">New Shot</button>
+        <button class="btn" id="nextTake">Next Take</button>
+        <div class="search"><input id="q" type="search" placeholder="Search scene, shot, notes, lens" aria-label="Search shots"><label title="Search every shoot day in this production"><input type="checkbox" id="qAll"> All Days</label></div>
+      </div>
+      <div class="list" id="list"></div>
+      <p class="note" id="sampleNote">This is a sample production to try things out. Start your own with “+ New Production” at the top.</p>
+    </div>
+    <div class="ed" id="ed"></div>
+  </div>
+</section>
+
+<section class="view" id="v-report">
+  <div class="bar">
+    <label class="lbl">Include<select id="scope" style="width:220px"><option value="day">This Shoot Day</option><option value="all">All Shoot Days</option></select></label>
+  </div>
+  <div class="exp">
+    <div class="card"><h3>PDF Report</h3><p>Every shot with camera data, elements, notes and photo thumbnails, plus the crew list.</p><button class="btn go" data-x="pdf">Download PDF</button></div>
+    <div class="card"><h3>FileMaker Database</h3><p>An .xlsx workbook with Shots, Media and Crew tables that FileMaker Pro opens as a new database.</p><button class="btn go" data-x="fm">Download for FileMaker</button>
+      <details><summary>How to Open It in FileMaker</summary><p>In FileMaker Pro choose File › Open, pick the downloaded .xlsx, choose the Shots sheet and tick “first row contains field names”. FileMaker creates a new .fmp12 file with one field per column. Add the Media and Crew sheets as tables with File › Import Records › File, choosing “New table”. Each shot row carries a ShotKey so you can relate them.</p></details></div>
+    <div class="card"><h3>Spreadsheet</h3><p>CSV with one row per camera per take, for Excel, Numbers or Google Sheets.</p><button class="btn" data-x="csv">Download CSV</button></div>
+    <div class="card"><h3>Full Backup</h3><p>This production in one .zip: every day, shot, crew member and preset, plus the photo and video files. To back up every production at once, use Back Up Everything on the Productions tab.</p><button class="btn go" data-x="zip">Back Up This Production</button><button class="btn" data-x="json">Data Only (.json)</button><button class="btn" data-x="text">Copy Text Report</button><p class="note" id="bkMsg"></p></div>
+  </div>
+  <div class="scroll"><table class="stack" id="rep"></table></div>
+  <p class="note">To restore a backup, use the Productions tab. A restore always becomes a new production, so nothing is overwritten.</p>
+  <h3>Manage</h3>
+  <div class="bar"><button class="btn del" id="clearDay">Clear This Day’s Shots</button><button class="btn del" id="delDay">Delete This Shoot Day</button></div>
+  <textarea id="impTxt" hidden aria-hidden="true"></textarea>
+</section>
+
+<section class="view" id="v-presets">
+  <p class="note">One value per line. These appear as suggestions while you type in the matching fields. Each production keeps its own presets.</p>
+  <div class="presets" id="presetEd"></div>
+</section>
+
+<section class="view" id="v-crew">
+  <div class="bar">
+    <button class="btn go" id="crewAdd">Add Person</button>
+    <input id="crewQ" type="search" placeholder="Search name, role, department" style="flex:1 1 200px">
+  </div>
+  <details id="crewImpBox"><summary>Paste from the Production’s Crew List</summary>
+    <p class="note">Copy the rows from the crew list spreadsheet or PDF table (including the header row if it has one) and paste below. Nexus matches columns named Name, Position or Role, Department, Phone or Cell, and Email. Without a header row it reads them in that order.</p>
+    <textarea id="crewTxt" placeholder="Name	Position	Department	Phone	Email"></textarea>
+    <div class="bar" style="margin-top:8px"><button class="btn go" id="crewImp">Add These People</button><label class="checks"><label><input type="checkbox" id="crewReplace"> Replace the Current List</label></label><span class="note" id="crewMsg"></span></div>
+  </details>
+  <div class="scroll" style="margin-top:14px"><table class="stack crew" id="crewTbl"></table></div>
+  <p class="note" id="crewCount"></p>
+</section>
+
+<section class="view" id="v-prods">
+  <div class="bar">
+    <button class="btn go" id="prodNew2">+ New Production</button>
+    <label class="btn" for="restFile" tabindex="0" id="restLbl">Restore a Backup</label><input type="file" id="restFile" accept=".zip,.json,application/zip,application/json" hidden>
+    <button class="btn" id="cleanUp">Clean Up Storage</button>
+  </div>
+  <div class="card bkcard"><h3>Backup Reminder</h3><p>When a backup is due and this iPad is online, a green bar appears at the top. Tap <b>Back Up Now</b> and choose Mail, or Save to Files (iCloud Drive). Each backup holds every production with all its photos and videos.</p>
+    <label class="lbl">Remind Me<select id="bkEvery"></select></label>
+    <p class="note" id="bkInfo" style="margin:0"></p>
+    <div class="bar" style="margin:0"><button class="btn go" id="bkNow">Back Up Everything Now</button></div></div>
+  <p class="note" id="prodMsg">Restoring a backup (.zip or .json) always creates new productions, so nothing is overwritten. Backups from the online version of Nexus work too. Clean Up Storage removes photo and video files that no shot uses any more.</p>
+  <div class="plist" id="plist"></div>
+</section>
+
+<section class="view" id="v-tests">
+  <p>Runs automated checks of the core logic on a throwaway copy of your data. Your log isn’t touched.</p>
+  <button class="btn go" id="runT">Run Self-Test</button>
+  <div class="scroll" style="margin-top:12px"><table id="tRes"></table></div>
+</section>
+</main>
+
+<div class="dlg" id="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dlgT"><div><h2 id="dlgT"></h2><p id="dlgB"></p>
+  <label class="lbl" id="dlgTypeL" hidden style="margin-bottom:14px"><span id="dlgTypeP"></span><input id="dlgType" autocomplete="off" spellcheck="false"></label>
+  <div class="bar" style="justify-content:flex-end;margin:0"><button class="btn" id="dlgNo">Cancel</button><button class="btn danger" id="dlgYes">Delete</button></div></div></div>
+<div class="dlg ok" id="npd" role="dialog" aria-modal="true" aria-labelledby="npdT"><div><h2 id="npdT">New Production</h2>
+  <form id="npForm" style="display:grid;gap:10px">
+    <label class="lbl">Production Name<input id="npTitle" required autocomplete="off"></label>
+    <label class="lbl">Unit<input id="npUnit" placeholder="Main unit" autocomplete="off"></label>
+    <div class="checks"><label><input type="checkbox" id="npPresets" checked> Copy Presets from Current Production</label><label><input type="checkbox" id="npCrew"> Copy Crew List</label></div>
+    <p class="note" style="margin:0">Starts with a blank Day 1. Your other productions aren’t changed.</p>
+    <div class="bar" style="justify-content:flex-end;margin:0"><button type="button" class="btn" id="npNo">Cancel</button><button class="btn go" id="npYes">Create Production</button></div>
+  </form></div></div>
+<div class="lb" id="lb"><img id="lbImg" alt=""></div>
+<div class="toast" id="toast"><span id="tMsg"></span><button id="tUndo" hidden>Undo</button></div>
+
+<script>
+{
+const ELEMS=['Plate','Clean Plate','HDRI','Grey and Chrome Ball','Colour Chart','Witness Cam','Lidar Scan','Photogrammetry','Texture Stills','Set Survey','Lighting Reference','Green or Blue Screen','Tracking Markers','Motion Control','Element Shoot'];
+const CAMF=[['body','Camera Body','body'],['lens','Lens (mm)','lens'],['fstop','T/F-Stop','fstop'],['focus','Focus Dist.',''],['height','Cam Height',''],['tilt','Tilt °',''],['roll','Roll °',''],['dist','Dist. to Subject',''],['fps','Frame Rate','fps'],['shutter','Shutter','shutter'],['iso','ISO / EI',''],['wb','White Bal.',''],['filter','Filter','filter']];
+const PRESETS={body:'Camera Bodies',lens:'Lenses',fstop:'Stops',fps:'Frame Rates',shutter:'Shutter Angles',filter:'Filters'};
+const CREWF=[['name','Name'],['role','Position'],['dept','Department'],['phone','Phone'],['email','Email'],['notes','Notes']];
+const LIB={pdf:'jspdf.umd.min.js',at:'jspdf.plugin.autotable.min.js',xlsx:'xlsx.full.min.js',zip:'jszip.min.js'};
+const UIKEY='nexus-ui',MAXB=4*1024*1048576;
+
+// ---------- pure helpers ----------
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10)+Math.random().toString(36).slice(2,6);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const now=()=>{const d=new Date();return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const clone=o=>JSON.parse(JSON.stringify(o));
+const mb=b=>(b/1048576).toFixed(b<10485760?1:0)+' MB';
+const blankCam=c=>({cam:c||'A',body:'',lens:'',fstop:'',focus:'',height:'',tilt:'',roll:'',dist:'',fps:'',shutter:'',iso:'',wb:'',filter:''});
+const mkShot=o=>Object.assign({id:uid(),scene:'',shot:'',take:'1',vfx:'',desc:'',circled:false,cams:[blankCam('A')],elems:[],notes:'',media:[],t:now()},o||{});
+const nextTake=s=>Object.assign(clone(s),{id:uid(),vfx:'',take:String((parseInt(s.take,10)||0)+1),circled:false,notes:'',media:[],t:now()});
+const csvCell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const matches=(s,q)=>{if(!q)return true;q=q.toLowerCase();return [s.scene,s.shot,s.vfx,s.desc,s.notes,s.elems.join(' '),...(s.media||[]).map(m=>m.cap+' '+m.name),...s.cams.flatMap(c=>Object.values(c))].join(' ').toLowerCase().includes(q)};
+const sortShots=a=>a.slice().sort((x,y)=>String(x.scene).localeCompare(String(y.scene),undefined,{numeric:true})||String(x.shot).localeCompare(String(y.shot),undefined,{numeric:true})||(parseInt(x.take)||0)-(parseInt(y.take)||0));
+const dayNum=d=>{const m=String(d.label||'').match(/\d+/);return m?parseInt(m[0],10):null};
+const sortDays=a=>a.slice().sort((x,y)=>{const nx=dayNum(x),ny=dayNum(y);if(nx!==null&&ny!==null&&nx!==ny)return nx-ny;if(nx!==null&&ny===null)return -1;if(nx===null&&ny!==null)return 1;return (x.date||'9999').localeCompare(y.date||'9999')||String(x.label).localeCompare(String(y.label),undefined,{numeric:true})});
+const newDayFor=days=>{const n=Math.max(0,...days.map(d=>parseInt(String(d.label).replace(/\D+/g,''))||0))+1;const last=sortDays(days).filter(d=>d.date).pop();let date=ymd(new Date());if(last){const d=new Date(last.date+'T12:00:00');d.setDate(d.getDate()+1);if(ymd(d)>date)date=ymd(d)}return {id:uid(),label:'Day '+n,date,shots:[]}};
+const vfxPrefix=title=>{const w=String(title||'').replace(/\(sample\)/i,'').normalize('NFKD').replace(/[^A-Za-z0-9 ]+/g,' ').trim().split(/\s+/).filter(Boolean);const p=(w.length>1?w.map(x=>x[0]).join(''):(w[0]||'').slice(0,3)).toUpperCase().slice(0,4);return p||'NX'};
+const allShots=o=>o.days.flatMap(d=>d.shots);
+const newVfxId=o=>{const used=new Set(allShots(o).map(s=>String(s.vfx).toUpperCase()));const p=o.vfxPrefix||(o.vfxPrefix=vfxPrefix(o.prod&&o.prod.title));let n=Math.max(1,o.vfxSeq||1),id;do{id=`${p}-${String(n).padStart(4,'0')}`;n++}while(used.has(id));o.vfxSeq=n;return id};
+const shotGroup=s=>{const a=String(s.scene||'').trim().toUpperCase().replace(/^0+(?=\d)/,''),b=String(s.shot||'').trim().toUpperCase();return a&&b?a+'|'+b:''};
+const byTime=o=>sortDays(o.days).flatMap(d=>d.shots.slice().sort((a,b)=>String(a.t).localeCompare(String(b.t))||String(a.id).localeCompare(String(b.id))));
+const takeKey=s=>{const g=shotGroup(s),t=String(s.take||'').trim().toUpperCase().replace(/^0+(?=\d)/,'');return g&&t?g+'|'+t:''};
+const dupesOf=(o,s)=>{const k=takeKey(s);if(!k)return [];const out=[];for(const d of o.days)for(const x of d.shots)if(x!==s&&takeKey(x)===k)out.push([x,d]);return out};
+const nextFreeTake=(o,s)=>{const g=shotGroup(s);return String(Math.max(0,...allShots(o).filter(x=>shotGroup(x)===g).map(x=>parseInt(x.take,10)||0))+1)};
+const assignVfx=(o,s)=>{const k=shotGroup(s);if(!k){s.vfx='';return s.vfx}const all=allShots(o);const twin=all.find(x=>x!==s&&shotGroup(x)===k&&x.vfx);if(twin){s.vfx=twin.vfx;return s.vfx}
+  if(!s.vfx||all.some(x=>x!==s&&x.vfx===s.vfx))s.vfx=newVfxId(o);return s.vfx};
+const ensureVfxIds=o=>{const groups=new Map();for(const s of byTime(o)){const k=shotGroup(s);if(!k){s.vfx='';continue}if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s)}
+  const claimed=new Set();for(const g of groups.values()){let id=g.map(s=>String(s.vfx||'').trim().toUpperCase()).find(v=>v&&!claimed.has(v));if(!id){for(const s of g)s.vfx='';id=newVfxId(o)}claimed.add(id);for(const s of g)s.vfx=id}return o};
+// two devices that picked the same new ID at the same moment: the later shot (created on this device) moves to a fresh ID
+const resolveCollisions=(o,mine)=>{const owner=new Map(),moved=[];for(const s of byTime(o)){const g=shotGroup(s);if(!g||!s.vfx)continue;const k=s.vfx.toUpperCase();if(!owner.has(k)){owner.set(k,g);continue}
+  if(owner.get(k)!==g&&mine.has(s.id)){const nid=newVfxId(o);for(const x of allShots(o))if(shotGroup(x)===g){x.vfx=nid;moved.push(x)}owner.set(nid,g)}}return moved};
+const validState=o=>o&&Array.isArray(o.days)&&o.days.length>0&&o.days.every(d=>d&&Array.isArray(d.shots)&&d.shots.every(s=>s&&Array.isArray(s.cams)&&Array.isArray(s.elems)));
+const normShot=s=>{s.media=Array.isArray(s.media)?s.media:[];s.elems=(Array.isArray(s.elems)?s.elems:[]).map(e=>ELEMS.find(x=>x.toLowerCase()===String(e).toLowerCase())||e);s.cams=Array.isArray(s.cams)&&s.cams.length?s.cams:[blankCam()];for(const k of ['scene','shot','take','vfx','desc','notes','t'])s[k]=s[k]==null?'':String(s[k]);s.circled=!!s.circled;return s};
+const normCrew=p=>{for(const [k] of CREWF)p[k]=p[k]==null?'':String(p[k]);return p};
+const migrate=o=>{ // accepts every backup/saved format since the first version
+  if(o&&Array.isArray(o.shots)&&!o.days)o={prod:{title:o.prod?.title||'',unit:o.prod?.unit||''},presets:o.presets||{},crew:[],days:[{id:uid(),label:o.prod?.day||'Day 1',date:'',shots:o.shots}]};
+  if(!o||!Array.isArray(o.days))return o;
+  o.id=o.id||uid();o.created=o.created||now();o.archived=!!o.archived;o.prod=o.prod||{};o.prod.title=o.prod.title||'';o.prod.unit=o.prod.unit||'';o.presets=o.presets||{};o.crew=(Array.isArray(o.crew)?o.crew:[]).map(p=>normCrew(Object.assign({id:uid()},p)));
+  for(const d of o.days){d.id=d.id||uid();d.shots=Array.isArray(d.shots)?d.shots:[];for(const s of d.shots){s.id=s.id||uid();normShot(s);s.dayId=d.id}}
+  if(!o.days.length)o.days.push(Object.assign(newDayFor([]),{label:'Day 1'}));
+  if(!o.days.some(d=>d.id===o.cur))o.cur=sortDays(o.days).pop()?.id;
+  if(validState(o))ensureVfxIds(o);
+  return o};
+const legacyProd=(md,days)=>migrate({prod:md.prod||{},presets:md.presets||{},crew:md.crew||[],vfxPrefix:md.vfxPrefix,vfxSeq:md.vfxSeq,cur:md.cur,days:days.map(d=>({id:d.id,label:d.label,date:d.date,shots:clone(d.shots||[])}))});
+// merge a live snapshot into local items without touching ones this device is still saving
+const reconcile=(items,docs,pendingIds,norm)=>{const cur=new Map(items.map(x=>[x.id,x])),seen=new Set(),changed=new Set();
+  for(const d of docs){seen.add(d.id);if(d.pending||pendingIds.has(d.id))continue;const data=norm(Object.assign(clone(d.data||{}),{id:d.id}));const x=cur.get(d.id);
+    if(!x){cur.set(d.id,data);changed.add(d.id)}else if(JSON.stringify(x)!==JSON.stringify(data)){for(const k of Object.keys(x))delete x[k];Object.assign(x,data);changed.add(d.id)}}
+  for(const id of [...cur.keys()])if(!seen.has(id)&&!pendingIds.has(id)){cur.delete(id);changed.add(id)}
+  return {items:[...cur.values()],changed}};
+const splitRow=(line,delim)=>{if(delim==='\t')return line.split('\t').map(x=>x.trim());const out=[];let cur='',q=false;for(let i=0;i<line.length;i++){const c=line[i];if(q){if(c==='"'&&line[i+1]==='"'){cur+='"';i++}else if(c==='"')q=false;else cur+=c}else if(c==='"')q=true;else if(c===','){out.push(cur.trim());cur=''}else cur+=c}out.push(cur.trim());return out};
+const HDR={name:/^(full ?)?name$|crew member|^person/i,role:/position|role|title|job/i,dept:/dep(ar)?t/i,phone:/phone|cell|mobile|tel/i,email:/e-?mail/i,notes:/note/i};
+const parseCrew=txt=>{const lines=String(txt).split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return [];const delim=lines[0].includes('\t')?'\t':',';let rows=lines.map(l=>splitRow(l,delim));let map=['name','role','dept','phone','email','notes'];const h=rows[0].map(c=>Object.keys(HDR).find(k=>HDR[k].test(c)));if(h.filter(Boolean).length>=2){map=h;rows=rows.slice(1)}
+  return rows.map(r=>{const p={id:uid(),name:'',role:'',dept:'',phone:'',email:'',notes:''};r.forEach((v,i)=>{const k=map[i];if(k&&!p[k])p[k]=v});if(!p.email){const e=r.find(v=>/\S+@\S+\.\S+/.test(v));if(e)p.email=e}return p}).filter(p=>p.name||p.email)};
+const MURL=new Map();const mediaSrc=m=>MURL.get(m.id)||'';
+const serial=o=>JSON.stringify(o,(k,v)=>k==='media'&&Array.isArray(v)?v.filter(m=>!m.temp):v);
+const safeName=s=>String(s).replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/\s+/g,' ').trim()||'Nexus';
+const tooBig=f=>f.size>MAXB?`${f.name} is ${mb(f.size)}; Nexus stores files up to 4 GB each. Trim the clip and add it again.`:'';
+const typedOk=(want,got)=>String(got||'').trim().toLowerCase()===String(want||'').trim().toLowerCase()&&String(want||'').trim()!=='';
+const backupManifest=o=>allShots(o).flatMap(s=>s.media.map(m=>({m,path:'media/'+String(m.id).replace(/[^A-Za-z0-9_-]/g,'')+'-'+safeName(m.name).replace(/ /g,'_')})));
+const metaOf=o=>({id:o.id,title:o.prod.title,unit:o.prod.unit,archived:!!o.archived,created:o.created,vfxPrefix:o.vfxPrefix,vfxSeq:o.vfxSeq||1,presets:o.presets||{},sample:!!o.sample});
+const sortProds=a=>a.slice().sort((x,y)=>(!!x.archived-!!y.archived)||String(x.title).localeCompare(String(y.title),undefined,{numeric:true}));
+
+const sample=()=>{const d13={id:uid(),label:'Day 13',date:'2026-12-02',shots:[
+  mkShot({scene:'38',shot:'B',take:'3',desc:'Car interior, process trailer, windows to be replaced',circled:true,cams:[Object.assign(blankCam('A'),{body:'Sony Venice 2',lens:'32',fstop:'T2.8',focus:"6'",height:"4'0\"",tilt:'0',fps:'24',shutter:'180°',iso:'800'})],elems:['Plate','Green or Blue Screen','Tracking Markers','Lighting Reference'],notes:'Markers on window frames. Interactive light from LED panels.',t:'2026-12-02 15:20'})]};
+ const d14={id:uid(),label:'Day 14',date:'2026-12-03',shots:[
+  mkShot({scene:'42',shot:'A',take:'1',desc:'Wide on deck, ferry lights to be extended in post',cams:[Object.assign(blankCam('A'),{body:'ARRI Alexa 35',lens:'25',fstop:'T2.8',focus:"18'",height:"5'2\"",tilt:'-4',roll:'0',dist:"22'",fps:'24',shutter:'180°',iso:'1600',wb:'3200K'})],elems:['Plate','Tracking Markers','Witness Cam'],notes:'Markers on rail at 3 ft spacing. Witness cam on balcony.',t:'2026-12-03 19:42'}),
+  mkShot({scene:'42',shot:'A',take:'2',desc:'Wide on deck, ferry lights to be extended in post',circled:true,cams:[Object.assign(blankCam('A'),{body:'ARRI Alexa 35',lens:'25',fstop:'T2.8',focus:"18'",height:"5'2\"",tilt:'-4',roll:'0',dist:"22'",fps:'24',shutter:'180°',iso:'1600',wb:'3200K'})],elems:['Plate','Clean Plate','HDRI','Grey and Chrome Ball'],notes:'Circle take. HDRI 7 brackets from deck centre.',t:'2026-12-03 19:51'}),
+  mkShot({scene:'43',shot:'C',take:'1',desc:'Two-camera, actor against green screen window',cams:[Object.assign(blankCam('A'),{body:'Sony Venice 2',lens:'50',fstop:'T2',focus:"8'",height:"4'8\"",tilt:'0',fps:'24',shutter:'180°',iso:'800',filter:'ND .6'}),Object.assign(blankCam('B'),{body:'Sony Venice 2',lens:'75',fstop:'T2',focus:"10'",height:"5'0\"",tilt:'2',fps:'24',shutter:'180°',iso:'800'})],elems:['Green or Blue Screen','Tracking Markers','Lighting Reference'],notes:'Window screen lit at 2 stops under key.',t:'2026-12-03 20:15'})]};
+ return migrate({sample:true,prod:{title:'Night Ferry (Sample)',unit:'Main unit'},presets:{body:['ARRI Alexa 35','Sony Venice 2','RED V-Raptor'],lens:['18','25','32','40','50','75','100'],fstop:['T2','T2.8','T4','T5.6'],fps:['23.976','24','48','120'],shutter:['180°','90°','45°'],filter:['ND .3','ND .6','ND .9','Pola','1/8 Black Pro-Mist']},
+  crew:[{name:'Maya Ortiz',role:'Director of Photography',dept:'Camera',phone:'555-0101',email:'maya@example.com'},{name:'Theo Brandt',role:'1st AC, A camera',dept:'Camera',phone:'555-0102',email:'theo@example.com'},{name:'Priya Nair',role:'Script Supervisor',dept:'Production',phone:'555-0103',email:'priya@example.com'},{name:'Sam Kowalski',role:'Gaffer',dept:'Electric',phone:'555-0104',email:'sam@example.com'},{name:'Lena Fischer',role:'VFX Data Wrangler',dept:'Visual Effects',phone:'555-0105',email:'lena@example.com'}],
+  days:[d13,d14],cur:d14.id,vfxPrefix:'NF'})};
+const blankProd=(title,unit,presets,crew)=>{const d=Object.assign(newDayFor([]),{label:'Day 1'});return migrate({prod:{title,unit},presets:presets?clone(presets):{},crew:crew?clone(crew).map(p=>Object.assign(p,{id:uid()})):[],days:[d],cur:d.id,vfxPrefix:vfxPrefix(title),vfxSeq:1})};
+
+// ---------- state ----------
+const $=id=>document.getElementById(id);
+const readJSON=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const writeJSON=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
+let LOC={prods:{}},ui=readJSON(UIKEY)||{};
+ui.days=ui.days||{};ui.backup=Object.assign({every:'h4',last:0,changed:0,shots:0,snooze:0},ui.backup||{});
+let PL=[],st=null,sel=null,undo=null,loading=true,edStale=false,persisted=false;
+const localMade=new Set();
+const saveUI=()=>writeJSON(UIKEY,ui);
+const day=()=>st&&(st.days.find(d=>d.id===st.cur)||sortDays(st.days).pop())||null;
+const findShot=id=>{if(!st)return [];for(const d of st.days){const s=d.shots.find(x=>x.id===id);if(s)return [s,d]}return []};
+const setSync=t=>$('sync').textContent=t;
+const refreshPL=()=>{PL=sortProds(Object.values(LOC.prods).map(metaOf))};
+const standalone=()=>!!(window.navigator.standalone||window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);
+
+// ---------- on-device storage (IndexedDB): the log in one record, each photo/video as its own record ----------
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('nexus',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('media'))d.createObjectStore('media')};r.onsuccess=()=>res(r.result);r.onerror=()=>{p=null;rej(r.error)}}));
+  const run=async(store,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(store,mode),s=t.objectStore(store);let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=t.onabort=()=>rej(t.error||new Error('Storage error'))})};
+  return {get:(s,k)=>run(s,'readonly',o=>o.get(k)),put:(s,k,v)=>run(s,'readwrite',o=>o.put(v,k)),del:(s,k)=>run(s,'readwrite',o=>o.delete(k)),keys:s=>run(s,'readonly',o=>o.getAllKeys())}})();
+let saveT=null,saving=false,again=false;
+async function saveNow(){clearTimeout(saveT);if(saving){again=true;return}saving=true;
+  try{await idb.put('kv','state',JSON.parse(serial(LOC)));setSync('Saved on this iPad')}
+  catch(e){setSync(e&&e.name==='QuotaExceededError'?'This iPad has no room left for Nexus. Back up, then delete old productions or media.':'Couldn’t save: '+((e&&e.message)||e))}
+  finally{saving=false;if(again){again=false;saveNow()}}}
+const saveSoon=()=>{clearTimeout(saveT);setSync('Saving…');saveT=setTimeout(saveNow,350)};
+function mark(kind){if(!st)return;LOC.prods[st.id]=st;refreshPL();if(!ui.backup.changed){ui.backup.changed=Date.now();saveUI()}saveSoon()}
+const markShot=()=>mark('shot'),markDay=()=>mark('day'),markCrew=()=>mark('crew'),markMeta=()=>{mark('meta');renderProdSel()};
+const flushAll=()=>saveNow();
+
+// photos and videos
+async function putMedia(blob){const id=uid();await idb.put('media',id,blob);MURL.set(id,URL.createObjectURL(blob));return id}
+const getMedia=id=>idb.get('media',id);
+async function loadMediaUrls(o){let n=0;for(const s of allShots(o))for(const m of s.media)if(!MURL.has(m.id)){try{const b=await getMedia(m.id);if(b){MURL.set(m.id,URL.createObjectURL(b));n++}}catch(e){}}return n}
+const delTimers=new Map();
+const mediaInUse=id=>Object.values(LOC.prods).some(o=>allShots(o).some(s=>s.media.some(m=>m.id===id)));
+function dropMedia(list,ms){for(const m of list){clearTimeout(delTimers.get(m.id));
+  delTimers.set(m.id,setTimeout(()=>{delTimers.delete(m.id);if(mediaInUse(m.id))return;idb.del('media',m.id).catch(()=>{});const u=MURL.get(m.id);if(u){URL.revokeObjectURL(u);MURL.delete(m.id)}},ms==null?8000:ms))}}
+const keepMedia=list=>{for(const m of list){clearTimeout(delTimers.get(m.id));delTimers.delete(m.id)}};
+
+// ---------- productions ----------
+function openProduction(pid){
+  sel=null;edStale=false;st=LOC.prods[pid]||LOC.prods[Object.keys(LOC.prods)[0]];loading=false;if(!st)return;
+  ui.prod=st.id;st.cur=ui.days[st.id]&&st.days.some(d=>d.id===ui.days[st.id])?ui.days[st.id]:(day()||{}).id;saveUI();
+  const d=day();sel=d&&d.shots.length?sortShots(d.shots).pop().id:null;
+  renderAll();const pid0=st.id;loadMediaUrls(st).then(n=>{if(n&&st&&st.id===pid0&&!$('ed').contains(document.activeElement))renderEd()})}
+async function createProduction(o,progress){
+  o=migrate(o);if(!validState(o))throw new Error('That production data isn’t valid.');
+  LOC.prods[o.id]=o;refreshPL();await saveNow();openProduction(o.id);return o}
+const loadFull=async pid=>LOC.prods[pid];
+async function deleteProduction(pid){
+  const o=LOC.prods[pid];if(!o)return;delete LOC.prods[pid];
+  const media=allShots(o).flatMap(s=>s.media).filter(m=>!mediaInUse(m.id));
+  for(const m of media){try{await idb.del('media',m.id)}catch(e){}const u=MURL.get(m.id);if(u){URL.revokeObjectURL(u);MURL.delete(m.id)}}
+  delete ui.days[pid];if(st&&st.id===pid)st=null;refreshPL();await saveNow();
+  if(!PL.length){await createProduction(blankProd('Untitled production','',null,null));return}
+  if(!st)openProduction((PL.find(p=>!p.archived)||PL[0]).id);else renderProds()}
+async function setProdField(pid,field,val){const o=LOC.prods[pid];if(!o)return;
+  if(field==='archived')o.archived=val;else{o.prod[field]=val;if(field==='title'&&!allShots(o).length)o.vfxPrefix=vfxPrefix(val)}
+  refreshPL();saveSoon();renderProdSel()}
+
+// ---------- backups: one tap when due and online ----------
+const BK_EVERY={h1:['Every hour',1],h2:['Every 2 hours',2],h4:['Every 4 hours',4],h8:['Every 8 hours',8],h12:['Every 12 hours',12],day:['Once a day',24],shots10:['After every 10 new shots',0],off:['Off (manual only)',0]};
+const backupDue=(b,t)=>{if(!b||b.every==='off'||!b.changed)return false;if(b.snooze&&t<b.snooze)return false;if(!b.last)return true;
+  if(b.every==='day'){const a=new Date(b.last),c=new Date(t);return ymd(a)!==ymd(c)}
+  if(b.every==='shots10')return (b.shots||0)>=10||t-b.last>=24*3600e3;
+  const h=(BK_EVERY[b.every]||BK_EVERY.h4)[1];return t-b.last>=h*3600e3};
+const ago=ms=>{if(!ms)return 'never';const m=Math.round((Date.now()-ms)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<48)return h+' hr ago';return Math.round(h/24)+' days ago'};
+let ready=null,building=false;
+async function buildLibraryZip(progress){
+  await loadJs(LIB.zip);const z=new window.JSZip();const prods=Object.values(LOC.prods).map(o=>{const c=clone(o);delete c.orphans;return c});
+  const all=prods.flatMap(o=>backupManifest(o));const seen=new Set();let i=0,missing=0;
+  for(const {m,path} of all){progress&&progress(`Packing file ${++i} of ${all.length}…`);
+    if(seen.has(path)){m.file=path;continue}
+    try{const b=await getMedia(m.id);if(!b)throw 0;z.file(path,b);m.file=path;seen.add(path)}catch(e){m.file=null;missing++}}
+  const data={nexusBackup:4,kind:'library',exported:now(),productions:prods};
+  z.file('nexus-library.json',JSON.stringify(data,null,1));
+  z.file('README.txt',`Nexus backup of every production\nExported ${data.exported}\n\nRestore it in Nexus: Productions tab › Restore a Backup.\nnexus-library.json holds every production, day, shot, crew member and preset. The media folder holds the photo and video files.\n`);
+  progress&&progress('Finishing the backup…');
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});
+  return {blob,name:safeName(`Nexus backup ${ymd(new Date())} ${pad(new Date().getHours())}${pad(new Date().getMinutes())}`)+'.zip',count:seen.size,missing,at:Date.now(),changedAt:ui.backup.changed}}
+async function prepareBackup(){if(building)return ready;building=true;renderBackupBar();
+  try{ready=await buildLibraryZip(t=>{$('bkState')&&($('bkState').textContent=t)})}catch(e){ready=null;toast('Couldn’t prepare the backup: '+(e.message||e))}finally{building=false}renderBackupBar();return ready}
+async function shareBackup(){
+  if(!ready||ready.changedAt!==ui.backup.changed&&ui.backup.changed>ready.at){if(!ready)toast('Preparing the backup… tap again in a moment');await prepareBackup();if(!ready)return;toast('Backup ready: tap Back Up Now');return}
+  const ok=await saveFile(ready.name,ready.blob,'application/zip','backup');
+  if(ok){ui.backup.last=Date.now();ui.backup.changed=0;ui.backup.shots=0;ui.backup.snooze=0;saveUI();ready=null;renderBackupBar();renderBackupCard();toast('Backup done')}}
+function checkBackup(){const due=backupDue(ui.backup,Date.now());
+  if(due&&!ready&&!building)prepareBackup();renderBackupBar()}
+function renderBackupBar(){const bar=$('bkbar');if(!bar)return;const due=backupDue(ui.backup,Date.now());const on=due&&navigator.onLine;
+  bar.hidden=!on;if(!on)return;
+  $('bkState').textContent=building?'Preparing backup…':ready?`Backup due · ${ready.count} photo/video file${ready.count===1?'':'s'} · last backup ${ago(ui.backup.last)}`:`Backup due · last backup ${ago(ui.backup.last)}`;
+  $('bkGo').disabled=building}
+setInterval(checkBackup,60000);
+window.addEventListener('online',()=>{checkBackup();setSync('Back online · saved on this iPad')});
+window.addEventListener('offline',()=>{renderBackupBar();setSync('Offline · saved on this iPad')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkBackup();else saveNow()});
+window.addEventListener('pagehide',()=>saveNow());
+
+// ---------- ui helpers ----------
+let toastT;
+const toast=(m,u,label)=>{$('tMsg').textContent=m;$('tUndo').hidden=!u;$('tUndo').textContent=label||'Undo';undo=u||null;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),u?6000:3200)};
+$('tUndo').onclick=()=>{if(undo){undo();undo=null;$('toast').classList.remove('on')}};
+const copy=(txt,label)=>{try{navigator.clipboard.writeText(txt).then(()=>toast(label+' copied'),()=>fallback(txt))}catch(e){fallback(txt)}};
+const fallback=txt=>{const t=$('impTxt');t.hidden=false;t.value=txt;t.select();toast('Clipboard blocked: the text is in the box at the bottom of this tab')};
+// files go out through the iPad share sheet (Mail, Files, AirDrop…); if that's unavailable, as a normal download
+async function saveFile(filename,data,mime,kind){
+  const blob=data instanceof Blob?data:new Blob([data],{type:mime||'application/octet-stream'});const file=new File([blob],filename,{type:mime||blob.type||'application/octet-stream'});
+  const share=async()=>{await navigator.share({files:[file],title:filename});return true};
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{return await share()}catch(e){
+      if(e&&e.name==='AbortError'){toast('Cancelled');return false}
+      if(e&&e.name==='NotAllowedError'){ // preparing the file took too long for iPadOS: one more tap shares it
+        return await new Promise(res=>toast(`${filename} is ready`,async()=>{try{res(await share())}catch(err){toast(err&&err.name==='AbortError'?'Cancelled':'Couldn’t open the share sheet');res(false)}},'Share'))}}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},60000);toast('Saved '+filename);return true}
+const loaded={};
+const loadJs=src=>loaded[src]||(loaded[src]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>{delete loaded[src];rej(new Error('Couldn’t load the export library. Check your connection.'))};document.head.appendChild(s)}));
+function askDelete(title,body,yesLabel,onYes,mustType){
+  $('dlgT').textContent=title;$('dlgB').textContent=body;$('dlgYes').textContent=yesLabel;
+  const ty=$('dlgType');$('dlgTypeL').hidden=!mustType;ty.value='';$('dlgTypeP').textContent=mustType?`Type “${mustType}” to confirm`:'';$('dlgYes').disabled=!!mustType;
+  ty.oninput=()=>{$('dlgYes').disabled=!typedOk(mustType,ty.value)};
+  const close=()=>{$('dlg').classList.remove('on');document.removeEventListener('keydown',key)};const key=e=>{if(e.key==='Escape')close()};
+  $('dlgNo').onclick=close;$('dlg').onclick=e=>{if(e.target.id==='dlg')close()};$('dlgYes').onclick=()=>{if(mustType&&!typedOk(mustType,ty.value))return;close();onYes()};
+  document.addEventListener('keydown',key);$('dlg').classList.add('on');(mustType?ty:$('dlgNo')).focus()}
+const busy=()=>{if(!st||loading){toast('Still loading this production…');return true}return false};
+
+// ---------- header: production + shoot days ----------
+function renderProdSel(){const act=PL.filter(p=>!p.archived),arc=PL.filter(p=>p.archived);
+  const opt=p=>`<option value="${esc(p.id)}"${st&&p.id===st.id?' selected':''}>${esc(p.title||'Untitled production')}${p.unit?' · '+esc(p.unit):''}</option>`;
+  $('prodSel').innerHTML=act.map(opt).join('')+(arc.length?`<optgroup label="Archived">${arc.map(opt).join('')}</optgroup>`:'')+'<option value="__manage">Manage Productions…</option>';
+  if(st)$('prodSel').value=st.id}
+$('prodSel').onchange=e=>{const v=e.target.value;if(v==='__manage'){renderProdSel();showTab('prods');return}if(!st||v!==st.id)openProduction(v)};
+function renderDays(){
+  if(!st||(loading&&!st.days.length)){$('daySel').innerHTML='<option>Loading…</option>';return}
+  const ds=sortDays(st.days),d=day(),i=ds.indexOf(d);
+  $('daySel').innerHTML=ds.map(x=>`<option value="${esc(x.id)}"${x.id===d.id?' selected':''}>${esc(x.label||'Untitled day')}${x.date?' · '+esc(x.date):''} (${x.shots.length})</option>`).join('');
+  $('dPrev').disabled=i<=0;$('dNext').disabled=i>=ds.length-1;
+  if(document.activeElement!==$('dLabel'))$('dLabel').value=d.label||'';if(document.activeElement!==$('dDate'))$('dDate').value=d.date||'';
+}
+const goDay=id=>{st.cur=id;ui.days[st.id]=id;saveUI();sel=null;const d=day();if(d&&d.shots.length)sel=sortShots(d.shots).pop().id;renderAll()};
+$('daySel').onchange=e=>goDay(e.target.value);
+$('dPrev').onclick=()=>{const ds=sortDays(st.days),i=ds.indexOf(day());if(i>0)goDay(ds[i-1].id)};
+$('dNext').onclick=()=>{const ds=sortDays(st.days),i=ds.indexOf(day());if(i<ds.length-1)goDay(ds[i+1].id)};
+$('dLabel').oninput=e=>{if(busy())return;const d=day();d.label=e.target.value;markDay(d);const o=$('daySel').selectedOptions[0];if(o)o.textContent=`${d.label||'Untitled day'}${d.date?' · '+d.date:''} (${d.shots.length})`};
+$('dDate').onchange=e=>{if(busy())return;const d=day();d.date=e.target.value;markDay(d);renderDays()};
+$('dAdd').onclick=()=>{if(busy())return;const d=newDayFor(st.days);st.days.push(d);markDay(d);goDay(d.id);toast(`${d.label} started: blank log ready`)};
+
+// ---------- tabs ----------
+const showTab=v=>{document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===v));document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));({report:renderRep,presets:renderPresets,crew:renderCrew,prods:()=>{renderProds();renderBackupCard()}})[v]?.()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.v));
+
+// ---------- shot list ----------
+function renderList(){
+  if(!st||loading&&!allShots(st).length){$('list').innerHTML='<div class="empty">Loading production…</div>';$('sampleNote').hidden=true;return}
+  const q=$('q').value.trim(),all=$('qAll').checked&&q,d0=day();
+  const rows=all?sortDays(st.days).flatMap(d=>sortShots(d.shots).filter(s=>matches(s,q)).map(s=>[s,d])):sortShots(d0?d0.shots:[]).filter(s=>matches(s,q)).map(s=>[s,d0]);
+  $('sampleNote').hidden=!st.sample;
+  $('list').innerHTML=rows.length?rows.map(([s,d])=>`<div class="row${s.id===sel?' sel':''}" data-id="${esc(s.id)}" tabindex="0">
+    <span class="slt">${esc(s.scene||'—')}${esc(s.shot)}<span class="meta"> · T${esc(s.take)}</span></span>
+    <span class="meta">${esc(s.desc||s.vfx||'No description')}</span>
+    <span>${s.circled?'<span class="circ" title="Circled take">◉</span>':''} <span class="meta">${esc(s.cams.map(c=>c.cam+(c.lens?' '+c.lens+'mm':'')).join(', '))}</span></span>
+    <span class="tags">${dupesOf(st,s).length?'<span class="tag dup">Duplicate Take</span>':''}${all?`<span class="tag day">${esc(d.label)}</span>`:''}${s.media.length?`<span class="tag">${s.media.length} media</span>`:''}${s.elems.slice(0,4).map(e=>`<span class="tag">${esc(e)}</span>`).join('')}${s.elems.length>4?`<span class="tag">+${s.elems.length-4}</span>`:''}</span></div>`).join('')
+    :`<div class="empty">${q?'No shots match that search.':`No shots on ${esc(d0&&d0.label||'this day')} yet. Tap New Shot to log the first setup.`}</div>`;
+  $('list').querySelectorAll('.row').forEach(r=>{r.onclick=()=>{const [,d]=findShot(r.dataset.id);if(d&&d.id!==st.cur){st.cur=d.id;ui.days[st.id]=d.id;saveUI();renderDays()}sel=r.dataset.id;renderList();renderEd()};r.onkeydown=e=>{if(e.key==='Enter')r.click()}});
+}
+const dl=k=>`<datalist id="dl-${k}">${(st.presets[k]||[]).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`;
+const upWarn=new Map();
+function mediaHtml(s){const w=upWarn.get(s.id);
+  return `<fieldset><legend>Photos and Video</legend>
+   <label class="drop" id="drop">Drop photos or videos here, or <u>choose files</u><input type="file" id="upl" accept="image/*,video/*" multiple hidden></label>
+   <p class="note" style="margin:6px 0 0">Stored on this iPad. Back up regularly so photos and video are safe if the iPad is lost.</p>
+   ${w?`<div class="dupw" style="margin-top:8px"><p><b>Not uploaded.</b> ${esc(w)}</p><button class="btn" id="upwX">Dismiss</button></div>`:''}
+   <div class="media">${s.media.map((m,i)=>`<div class="mi">${!mediaSrc(m)?`<div class="miss">${esc(m.missing?'File not on this iPad (data-only backup)':'Loading…')}</div>`:String(m.type).startsWith('video')?`<video src="${esc(mediaSrc(m))}" controls preload="metadata" playsinline></video>`:`<img src="${esc(mediaSrc(m))}" alt="${esc(m.cap||m.name)}" data-zoom="${i}" loading="lazy">`}
+     <div class="mrow"><span title="${esc(m.name)}">${esc(m.name)}</span><button class="x" data-mdel="${i}" aria-label="Remove ${esc(m.name)}">Remove</button></div>
+     <input data-mcap="${i}" placeholder="Caption" value="${esc(m.cap)}"></div>`).join('')}</div></fieldset>`}
+function renderEd(){
+  const [s]=findShot(sel);
+  if(!s){$('ed').innerHTML=`<div class="empty">${loading?'Loading production…':'Select a shot on the left, or start a new one.'}</div>`;return}
+  $('ed').innerHTML=`<h2 id="edH">Scene ${esc(s.scene||'?')} · Shot ${esc(s.shot||'?')} · Take ${esc(s.take)}</h2>
+  <div class="f">
+    <label>Scene<input data-k="scene" value="${esc(s.scene)}"></label>
+    <label>Shot<input data-k="shot" value="${esc(s.shot)}"></label>
+    <label>Take<input data-k="take" inputmode="numeric" value="${esc(s.take)}"></label>
+    <label>VFX Shot ID<input id="vfxOut" value="${esc(s.vfx)}" readonly placeholder="Fill in scene and shot" title="Assigned automatically. Every take of this shot shares it; no other shot in the production uses it." style="background:var(--card);font-weight:700;letter-spacing:.02em"></label>
+  </div>
+  <div class="dupw" id="dupw" role="alert"></div>
+  <label class="lbl" style="margin-top:10px">Description<input data-k="desc" value="${esc(s.desc)}"></label>
+  <div class="checks" style="margin-top:10px"><label><input type="checkbox" data-k="circled" ${s.circled?'checked':''}> Circled Take</label></div>
+  <fieldset><legend>Cameras</legend>
+   ${s.cams.map((c,i)=>`<div class="cam" data-i="${i}"><div class="camh"><label class="lbl" style="width:90px">Camera<input data-c="cam" value="${esc(c.cam)}"></label>${s.cams.length>1?`<button class="btn del" data-rm="${i}">Remove</button>`:''}</div>
+   <div class="f">${CAMF.map(([k,l,p])=>`<label>${l}<input data-c="${k}" value="${esc(c[k])}"${p?` list="dl-${p}"`:''}></label>`).join('')}</div></div>`).join('')}
+   <button class="btn" id="addCam" style="margin-top:12px">Add Camera</button>
+  </fieldset>
+  <fieldset><legend>VFX Elements Captured</legend><div class="checks">${ELEMS.map(e=>`<label><input type="checkbox" data-e="${esc(e)}" ${s.elems.includes(e)?'checked':''}> ${esc(e)}</label>`).join('')}</div></fieldset>
+  ${mediaHtml(s)}
+  <label class="lbl" style="margin-top:14px">Notes<textarea data-k="notes">${esc(s.notes)}</textarea></label>
+  <p class="note">Logged ${esc(s.t)}</p>
+  <div class="bar"><button class="btn" id="dup">Duplicate as Next Take</button><button class="btn del" id="delShot">Delete Shot</button></div>
+  ${Object.keys(PRESETS).map(dl).join('')}`;
+  const ed=$('ed');
+  ed.querySelectorAll('[data-k]').forEach(el=>el.oninput=()=>{s[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;markShot(s);renderList()});
+  const showDup=()=>{const dd=dupesOf(st,s),box=$('dupw');if(!dd.length){box.innerHTML='';return}
+    const where=dd.map(([x,d])=>`${d.label||'another day'}${x.t?' at '+String(x.t).slice(11):''}`).join(', ');
+    box.innerHTML=`<p><b>Duplicate Take.</b> ${esc(s.scene)}${esc(s.shot)} take ${esc(s.take)} is already logged on ${esc(where)}.</p><button class="btn" id="dupFix">Make It Take ${esc(nextFreeTake(st,s))}</button>`;
+    $('dupFix').onclick=()=>{s.take=nextFreeTake(st,s);markShot(s);renderEd();renderList();toast(`Changed to take ${s.take}`)}};
+  showDup();
+  const head=()=>{$('edH').textContent=`Scene ${s.scene||'?'} · Shot ${s.shot||'?'} · Take ${s.take}`};
+  ed.querySelectorAll('[data-k=scene],[data-k=shot],[data-k=take]').forEach(el=>{el.addEventListener('input',head);el.addEventListener('input',showDup)});
+  ed.querySelectorAll('[data-k=take]').forEach(el=>el.onchange=()=>{if(dupesOf(st,s).length)toast(`Warning: ${s.scene}${s.shot} take ${s.take} is already logged`)});
+  ed.querySelectorAll('[data-k=scene],[data-k=shot]').forEach(el=>el.onchange=()=>{const before=s.vfx,seq=st.vfxSeq;assignVfx(st,s);$('vfxOut').value=s.vfx;markShot(s);if(st.vfxSeq!==seq)markMeta();renderList();if(dupesOf(st,s).length)toast(`Warning: ${s.scene}${s.shot} take ${s.take} is already logged`);else if(s.vfx&&s.vfx!==before)toast(`VFX shot ID ${s.vfx}`)});
+  ed.querySelectorAll('[data-c]').forEach(el=>el.oninput=()=>{s.cams[+el.closest('.cam').dataset.i][el.dataset.c]=el.value;markShot(s);renderList()});
+  ed.querySelectorAll('[data-e]').forEach(el=>el.onchange=()=>{const e=el.dataset.e;s.elems=el.checked?[...s.elems,e]:s.elems.filter(x=>x!==e);markShot(s);renderList()});
+  ed.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{s.cams.splice(+b.dataset.rm,1);markShot(s);renderEd();renderList()});
+  ed.querySelectorAll('[data-mcap]').forEach(el=>el.oninput=()=>{s.media[+el.dataset.mcap].cap=el.value;markShot(s)});
+  ed.querySelectorAll('[data-mdel]').forEach(b=>b.onclick=()=>{const i=+b.dataset.mdel,m=s.media.splice(i,1)[0];markShot(s);dropMedia([m]);renderEd();renderList();
+    toast('Removed '+m.name,()=>{keepMedia([m]);s.media.splice(i,0,m);markShot(s);renderEd();renderList()})});
+  ed.querySelectorAll('[data-zoom]').forEach(im=>im.onclick=()=>{$('lbImg').src=im.src;$('lbImg').alt=im.alt;$('lb').classList.add('on')});
+  if($('upwX'))$('upwX').onclick=()=>{upWarn.delete(s.id);renderEd()};
+  const drop=$('drop');
+  $('upl').onchange=e=>{upload(s,[...e.target.files]);e.target.value=''};
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');upload(s,[...e.dataTransfer.files])};
+  $('addCam').onclick=()=>{const prev=s.cams[s.cams.length-1];s.cams.push(Object.assign({},prev,{cam:String.fromCharCode(65+s.cams.length)}));markShot(s);renderEd();renderList()};
+  $('dup').onclick=()=>addShot(nextTake(s));
+  $('delShot').onclick=()=>{const [,d]=findShot(s.id);if(!d)return;const i=d.shots.indexOf(s);d.shots.splice(i,1);markShot(s,true);dropMedia(s.media);sel=null;renderAll();
+    toast('Shot deleted',()=>{keepMedia(s.media);d.shots.splice(i,0,s);markShot(s);sel=s.id;renderAll()})};
+}
+$('lb').onclick=()=>$('lb').classList.remove('on');
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lb').classList.remove('on')});
+async function upload(s,files){
+  files=files.filter(f=>/^(image|video)\//.test(f.type));if(!files.length){toast('Choose photo or video files');return}
+  const big=files.filter(f=>f.size>MAXB),ok=files.filter(f=>f.size<=MAXB);
+  if(big.length)upWarn.set(s.id,big.map(tooBig).join(' '));else upWarn.delete(s.id);
+  let n=0;const fail=[];
+  for(const f of ok){toast(`Saving ${f.name} (${mb(f.size)})…`);
+    try{const id=await putMedia(f);s.media.push({id,type:f.type,name:f.name,size:f.size,cap:'',t:now()});n++}
+    catch(e){fail.push(f.name+(e&&e.name==='QuotaExceededError'?' (iPad storage full)':''))}
+    markShot(s);if(sel===s.id)renderEd()}
+  if(sel===s.id)renderEd();renderList();
+  toast(big.length?`${n} added. ${big.length} too large (see the note in Photos and Video).`:fail.length?`Uploaded ${n}. Couldn’t upload: ${fail.join(', ')}`:`Added ${n} file${n===1?'':'s'}`)}
+function addShot(s){if(busy())return;ui.backup.shots=(ui.backup.shots||0)+1;saveUI();const seq=st.vfxSeq;assignVfx(st,s);const d=day();s.dayId=d.id;d.shots.push(s);localMade.add(s.id);markShot(s);if(st.vfxSeq!==seq)markMeta();sel=s.id;renderAll();toast(`Logged ${s.scene}${s.shot} take ${s.take}`)}
+$('newShot').onclick=()=>{if(busy())return;const ds=day().shots,[cur]=findShot(sel);const last=cur||ds[ds.length-1]||byTime(st).pop();const s=mkShot(last?{scene:cur||ds.length?last.scene:'',cams:[Object.assign({},last.cams[0],{cam:'A',tilt:'',roll:'',focus:'',dist:''})]}:{});addShot(s);document.querySelector('[data-k=scene]')?.focus()};
+$('nextTake').onclick=()=>{if(busy())return;const [cur]=findShot(sel);const s=cur||day().shots[day().shots.length-1];if(!s){toast('Log a shot on this day first');return}addShot(nextTake(s))};
+$('q').oninput=renderList;$('qAll').onchange=renderList;
+
+// ---------- report + exports ----------
+const scopeDays=()=>$('scope').value==='all'?sortDays(st.days):[day()];
+function renderRep(){
+  if(!st||loading){$('rep').innerHTML='';return}
+  const ds=scopeDays(),multi=ds.length>1;
+  const rows=ds.flatMap(d=>sortShots(d.shots).map(s=>[s,d]));
+  $('rep').innerHTML=`<thead><tr>${multi?'<th>Day</th>':''}<th>Slate</th><th>VFX ID</th><th>Cameras</th><th>Elements</th><th>Media</th><th>Notes</th></tr></thead><tbody>${rows.map(([s,d])=>`<tr>${multi?`<td>${esc(d.label)}</td>`:''}<td><b>${esc(s.scene)}${esc(s.shot)}</b> T${esc(s.take)}${s.circled?' <span class="circ">◉</span>':''}</td><td>${esc(s.vfx)}</td><td>${s.cams.map(c=>esc(`${c.cam}: ${c.body} ${c.lens?c.lens+'mm':''} ${c.fstop} ${c.fps?c.fps+'fps':''}`)).join('<br>')}</td><td>${esc(s.elems.join(', '))}</td><td>${s.media.length||''}</td><td>${esc(s.notes)}</td></tr>`).join('')||`<tr><td colspan="7" class="empty">No shots logged.</td></tr>`}</tbody>`;
+}
+$('scope').onchange=renderRep;
+const shotKey=(d,s)=>`${d.id}-${s.id}`;
+const shotRows=ds=>ds.flatMap(d=>sortShots(d.shots).flatMap(s=>s.cams.map(c=>({ShotKey:shotKey(d,s),Day:d.label,Date:d.date,Scene:s.scene,Shot:s.shot,Take:s.take,VFXShotID:s.vfx,Circled:s.circled?'Yes':'',Description:s.desc,Camera:c.cam,...Object.fromEntries(CAMF.map(([k,l])=>[l.replace(/[^A-Za-z0-9]+/g,' ').trim().replace(/ (\w)/g,(_,x)=>x.toUpperCase()),c[k]])),Elements:s.elems.join('; '),Notes:s.notes,MediaCount:s.media.length,Logged:s.t}))));
+const toCSV=ds=>{const r=shotRows(ds);if(!r.length)return '';const h=Object.keys(r[0]);return [h.join(','),...r.map(o=>h.map(k=>csvCell(o[k])).join(','))].join('\n')};
+const textReport=ds=>[`${st.prod.title||'Untitled production'}${st.prod.unit?' · '+st.prod.unit:''}`,'',...ds.flatMap(d=>[`== ${d.label}${d.date?' · '+d.date:''} ==`,...sortShots(d.shots).map(s=>[`${s.scene}${s.shot} T${s.take}${s.circled?' (circled)':''}  ${s.vfx}`,s.desc?'  '+s.desc:'',...s.cams.map(c=>`  Cam ${c.cam} — `+CAMF.filter(f=>c[f[0]]).map(f=>`${f[1]}: ${c[f[0]]}`).join(' | ')),s.elems.length?'  Elements: '+s.elems.join(', '):'',s.media.length?'  Media: '+s.media.map(m=>m.name+(m.cap?' ('+m.cap+')':'')).join(', '):'',s.notes?'  Notes: '+s.notes:''].filter(Boolean).join('\n')),''])].join('\n');
+const baseName=()=>safeName(`Nexus ${st.prod.title||''} ${$('scope').value==='all'?'All days':day().label||''}`);
+async function imgData(src){
+  try{const b=await (await fetch(src)).blob();const u=URL.createObjectURL(b);
+    const im=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=u});
+    const k=Math.min(1,1200/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);return {data:c.toDataURL('image/jpeg',.82),w:c.width,h:c.height}}catch(e){return null}}
+async function buildPDF(ds){
+  await loadJs(LIB.pdf);await loadJs(LIB.at);
+  const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'letter'});
+  const W=doc.internal.pageSize.getWidth(),H=doc.internal.pageSize.getHeight(),M=12;let y=M;
+  const need=h=>{if(y+h>H-M-6){doc.addPage();y=M}};
+  const txt=(t,size,bold,col)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...(col||[17,17,17]));const lines=doc.splitTextToSize(String(t),W-2*M);need(lines.length*size*.42);doc.text(lines,M,y+size*.35);y+=lines.length*size*.42+1.2};
+  doc.setFillColor(17,17,17);doc.rect(0,0,W,22,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(st.prod.title||'Untitled production',M,11);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(`${st.prod.unit||''}${st.prod.unit?' · ':''}VFX shot report · generated ${now()}`,M,17);y=30;
+  for(const d of ds){need(16);txt(`${d.label||'Untitled day'}${d.date?'  ·  '+d.date:''}`,14,true);doc.setDrawColor(0,163,58);doc.setLineWidth(.8);doc.line(M,y,W-M,y);y+=4;
+    if(!d.shots.length)txt('No shots logged.',10,false,[93,99,95]);
+    for(const s of sortShots(d.shots)){need(34);
+      txt(`Scene ${s.scene||'?'} · Shot ${s.shot||'?'} · Take ${s.take}${s.circled?'   (circled)':''}${s.vfx?'      '+s.vfx:''}`,12,true);
+      if(s.desc)txt(s.desc,10);
+      doc.autoTable({startY:y,head:[['Cam',...CAMF.map(f=>f[1])]],body:s.cams.map(c=>[c.cam,...CAMF.map(f=>c[f[0]]||'')]),styles:{fontSize:7.5,cellPadding:1.2},headStyles:{fillColor:[17,17,17]},margin:{left:M,right:M},theme:'grid'});
+      y=doc.lastAutoTable.finalY+3;
+      if(s.elems.length)txt('Elements: '+s.elems.join(', '),9);
+      if(s.notes)txt('Notes: '+s.notes,9);
+      const imgs=s.media.filter(m=>String(m.type).startsWith('image')),vids=s.media.filter(m=>!String(m.type).startsWith('image'));
+      let x=M,rowH=0;
+      for(const m of imgs){const im=await imgData(mediaSrc(m));if(!im){txt('Photo: '+m.name+' (couldn’t be embedded)',8);continue}
+        const h=42,w=Math.min(70,h*im.w/im.h);if(x+w>W-M){x=M;y+=rowH+2;rowH=0}need(h+6);
+        doc.addImage(im.data,'JPEG',x,y,w,h);doc.setFontSize(7);doc.setTextColor(93,99,95);doc.text(doc.splitTextToSize(m.cap||m.name,w)[0],x,y+h+3.2);x+=w+3;rowH=Math.max(rowH,h+4)}
+      if(rowH)y+=rowH+2;
+      if(vids.length)txt('Video: '+vids.map(m=>m.name+(m.cap?' ('+m.cap+')':'')).join(', '),9);
+      doc.setDrawColor(217,221,218);doc.setLineWidth(.2);doc.line(M,y,W-M,y);y+=4}}
+  if(st.crew.length){doc.addPage();y=M;txt('Crew',14,true);
+    doc.autoTable({startY:y,head:[CREWF.map(f=>f[1])],body:sortCrew(st.crew).map(p=>CREWF.map(f=>p[f[0]]||'')),styles:{fontSize:8.5,cellPadding:1.5},headStyles:{fillColor:[17,17,17]},margin:{left:M,right:M},theme:'striped'})}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(93,99,95);doc.text(`${st.prod.title||'Nexus'} · page ${i} of ${n}`,W-M,H-6,{align:'right'})}
+  return doc.output('blob')}
+async function buildXLSX(ds){
+  await loadJs(LIB.xlsx);const X=window.XLSX,wb=X.utils.book_new();
+  const shots=shotRows(ds),media=ds.flatMap(d=>sortShots(d.shots).flatMap(s=>s.media.filter(m=>!m.temp).map(m=>({ShotKey:shotKey(d,s),Day:d.label,Scene:s.scene,Shot:s.shot,Take:s.take,FileName:m.name,Type:m.type,Caption:m.cap||'',SizeKB:Math.round((m.size||0)/1024),Uploaded:m.t||''}))));
+  const crew=sortCrew(st.crew).map(p=>({Name:p.name,Position:p.role,Department:p.dept,Phone:p.phone,Email:p.email,Notes:p.notes}));
+  const sheet=(rows,cols)=>X.utils.json_to_sheet(rows.length?rows:[Object.fromEntries(cols.map(c=>[c,'']))],{header:cols});
+  X.utils.book_append_sheet(wb,sheet(shots,shots.length?Object.keys(shots[0]):['ShotKey','Day','Date','Scene','Shot','Take']),'Shots');
+  X.utils.book_append_sheet(wb,sheet(media,['ShotKey','Day','Scene','Shot','Take','FileName','Type','Caption','SizeKB','Uploaded']),'Media');
+  X.utils.book_append_sheet(wb,sheet(crew,['Name','Position','Department','Phone','Email','Notes']),'Crew');
+  return new Blob([X.write(wb,{bookType:'xlsx',type:'array'})])}
+async function buildZip(o,progress){
+  await loadJs(LIB.zip);const z=new window.JSZip();const data=clone(o);delete data.orphans;
+  const man=backupManifest(data);let i=0,missing=0;
+  for(const {m,path} of man){progress&&progress(`Packing file ${++i} of ${man.length}…`);
+    try{const b=await getMedia(m.id);if(!b)throw 0;z.file(path,b);m.file=path}catch(e){m.file=null;missing++}delete m.temp}
+  data.nexusBackup=3;data.exported=now();
+  z.file('nexus-production.json',JSON.stringify(data,null,1));
+  z.file('README.txt',`Nexus production backup\n${o.prod.title||''}${o.prod.unit?' · '+o.prod.unit:''}\nExported ${data.exported}\n\nRestore it in Nexus: Productions tab › Restore a Backup.\nnexus-production.json holds every day, shot, crew member and preset. The media folder holds the photo and video files.\n`);
+  progress&&progress('Compressing…');
+  const blob=await z.generateAsync({type:'blob',compression:'STORE'});return {blob,count:man.length-missing,missing}}
+async function restoreFile(f,progress){
+  let raw,zip=null;
+  if(/\.zip$/i.test(f.name)||/zip/.test(f.type)){await loadJs(LIB.zip);zip=await window.JSZip.loadAsync(f);const j=zip.file('nexus-library.json')||zip.file('nexus-production.json');if(!j)throw new Error('That .zip isn’t a Nexus backup.');raw=JSON.parse(await j.async('string'))}
+  else raw=JSON.parse(await f.text());
+  const list=raw&&raw.kind==='library'&&Array.isArray(raw.productions)?raw.productions:[raw];
+  const done=[];let files=0,lost=0;const made=new Map();
+  for(const one of list){let o=migrate(one);if(!validState(o))continue;
+    o.id=uid();o.created=now();o.archived=false;o.sample=false;o.prod.title=(o.prod.title||'Restored production').replace(/ \(restored\)$/,'')+' (restored)';
+    for(const m of allShots(o).flatMap(s=>s.media)){files++;delete m.url;delete m.temp;
+      const e=zip&&m.file&&zip.file(m.file);delete m.file;
+      if(!e){m.missing=true;lost++;continue}
+      progress&&progress(`Restoring file ${files}…`);
+      try{let id=made.get(e.name);if(!id){const b=await e.async('blob');id=await putMedia(new File([b],m.name||'file',{type:m.type||b.type}));made.set(e.name,id)}m.id=id;delete m.missing}
+      catch(err){m.missing=true;lost++}}
+    LOC.prods[o.id]=o;done.push(o)}
+  if(!done.length)throw new Error('That file isn’t a Nexus backup.');
+  progress&&progress('Saving…');refreshPL();await saveNow();openProduction(done[0].id);
+  return {o:done[0],all:done,lost,files}}
+document.querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{
+  if(busy())return;const ds=scopeDays(),k=b.dataset.x,label=b.textContent;b.disabled=true;await saveNow();
+  try{
+    if(k==='text')copy(textReport(ds),'Text report');
+    else if(k==='csv'){const c=toCSV(ds);if(!c)toast('No shots to export');else await saveFile(baseName()+'.csv',c,'text/csv')}
+    else if(k==='json'){const j=serial(Object.assign({},st,{orphans:undefined}));await saveFile(safeName(`Nexus data ${st.prod.title||''} ${ymd(new Date())}`)+'.json',j,'application/json')}
+    else if(k==='pdf'){b.textContent='Building PDF…';await saveFile(baseName()+'.pdf',await buildPDF(ds),'application/pdf')}
+    else if(k==='fm'){b.textContent='Building workbook…';await saveFile(baseName()+' FileMaker.xlsx',await buildXLSX(ds),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+    else if(k==='zip'){const r=await buildZip(st,m=>{b.textContent=m});$('bkMsg').textContent=`${r.count} photo/video file${r.count===1?'':'s'} included${r.missing?`; ${r.missing} couldn’t be read and are listed without the file`:''}.`;
+      await saveFile(safeName(`Nexus backup ${st.prod.title||''} ${ymd(new Date())}`)+'.zip',r.blob,'application/zip')}
+  }catch(e){toast(e.message||'Export failed')}
+  finally{b.disabled=false;b.textContent=label}});
+$('clearDay').onclick=()=>{if(busy())return;const d=day(),n=d.shots.length,m=d.shots.reduce((a,s)=>a+s.media.length,0);if(!n){toast(`${d.label} has no shots`);return}
+  askDelete(`Clear ${d.label||'this day'}?`,`This permanently removes all ${n} shot${n===1?'':'s'}${m?` and ${m} photo/video file${m===1?'':'s'}`:''} from ${d.label||'this day'}. The day itself stays. This can't be undone.`,`Clear ${n} Shot${n===1?'':'s'}`,()=>{
+    const gone=d.shots.slice();d.shots=[];gone.forEach(s=>markShot(s,true));dropMedia(gone.flatMap(s=>s.media),0);sel=null;renderAll();toast(`Cleared ${d.label}`)})};
+function deleteDay(){if(busy())return;const d=day(),n=d.shots.length,m=d.shots.reduce((a,s)=>a+s.media.length,0);
+  askDelete(`Delete ${d.label||'this shoot day'}?`,`This permanently removes ${d.label||'this day'}${d.date?' ('+d.date+')':''} with its ${n} shot${n===1?'':'s'}${m?` and ${m} photo/video file${m===1?'':'s'}`:''}. This can't be undone.`,`Delete ${d.label||'Day'}`,()=>{
+    const ds=sortDays(st.days),i=ds.indexOf(d);st.days=st.days.filter(x=>x!==d);d.shots.forEach(s=>markShot(s,true));markDay(d,true);dropMedia(d.shots.flatMap(s=>s.media),0);
+    if(!st.days.length){const nd=Object.assign(newDayFor([]),{label:'Day 1'});st.days.push(nd);markDay(nd)}
+    const rest=sortDays(st.days);goDay((rest[Math.max(0,i-1)]||rest[0]).id);toast(`Deleted ${d.label||'shoot day'}`)})}
+$('delDay').onclick=deleteDay;$('dDel').onclick=deleteDay;
+
+// ---------- productions ----------
+function openNewProd(){if(!st){toast('Still loading…');return}$('npTitle').value='';$('npUnit').value='';$('npPresets').checked=true;$('npCrew').checked=false;$('npd').classList.add('on');$('npTitle').focus()}
+$('prodNew').onclick=openNewProd;$('prodNew2').onclick=openNewProd;
+$('npNo').onclick=()=>$('npd').classList.remove('on');
+$('npd').onclick=e=>{if(e.target.id==='npd')$('npd').classList.remove('on')};
+$('npForm').onsubmit=async e=>{e.preventDefault();const title=$('npTitle').value.trim();if(!title){$('npTitle').focus();return}
+  $('npYes').disabled=true;try{const o=blankProd(title,$('npUnit').value.trim(),$('npPresets').checked?st.presets:null,$('npCrew').checked?st.crew:null);await createProduction(o);$('npd').classList.remove('on');showTab('log');toast(`${title} created`)}
+  catch(err){toast('Couldn’t create the production: '+(err.message||err.code||'try again'))}finally{$('npYes').disabled=false}};
+function renderProds(){
+  const cur=st&&st.id;
+  $('plist').innerHTML=PL.map(p=>{const open=p.id===cur,o=open?st:null;
+    const stats=o&&!loading?`${o.days.length} day${o.days.length===1?'':'s'} · ${allShots(o).length} shot${allShots(o).length===1?'':'s'} · ${(n=>n+' media file'+(n===1?'':'s'))(allShots(o).reduce((a,s)=>a+s.media.length,0))} · ${o.crew.length} crew`:'';
+    return `<div class="pcard${open?' cur':''}${p.archived?' arch':''}" data-p="${esc(p.id)}">
+      <div class="f2"><label class="lbl">Production Name<input data-pf="title" value="${esc(p.title)}"></label><label class="lbl">Unit<input data-pf="unit" value="${esc(p.unit)}"></label></div>
+      <p class="note">${open?'<b class="circ">Open now</b> · ':''}${p.archived?'<b>Archived</b> · ':''}Created ${esc(String(p.created||'').slice(0,10))}${p.vfxPrefix?' · VFX IDs '+esc(p.vfxPrefix)+'-####':''}${stats?' · '+esc(stats):''}</p>
+      <div class="bar" style="margin:0">${open?'':`<button class="btn go" data-pa="open">Open</button>`}<button class="btn" data-pa="arch">${p.archived?'Unarchive':'Archive'}</button><button class="btn del" data-pa="del">Delete</button></div></div>`}).join('')||'<div class="empty">No productions yet.</div>';
+  $('plist').querySelectorAll('.pcard').forEach(c=>{const pid=c.dataset.p,p=PL.find(x=>x.id===pid);
+    let tm;c.querySelectorAll('[data-pf]').forEach(i=>i.oninput=()=>{clearTimeout(tm);const f=i.dataset.pf,v=i.value;tm=setTimeout(()=>setProdField(pid,f,v).catch(()=>toast('Couldn’t save that change')),500)});
+    c.querySelectorAll('[data-pa]').forEach(b=>b.onclick=async()=>{const a=b.dataset.pa;
+      if(a==='open'){openProduction(pid);showTab('log')}
+      if(a==='arch'){await setProdField(pid,'archived',!p.archived).catch(()=>{});renderProds();toast(p.archived?`${p.title} archived. It stays in the Production menu under Archived.`:`${p.title} is active again`)}
+      if(a==='del')askDelete(`Delete ${p.title||'this production'}?`,`This permanently deletes every shoot day, shot, crew member and photo/video file in ${p.title||'this production'}. Download a Full Backup first if you might need it. This can't be undone.`,'Delete Production',async()=>{
+        $('prodMsg').textContent=`Deleting ${p.title}…`;try{await deleteProduction(pid);$('prodMsg').textContent=`Deleted ${p.title}.`;renderProds()}catch(e){$('prodMsg').textContent='Couldn’t delete it: '+(e.message||e.code||'try again')}},p.title||'Untitled production')})})}
+$('restLbl').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('restFile').click()}};
+$('restFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const msg=$('prodMsg');
+  try{const r=await restoreFile(f,t=>msg.textContent=t);msg.textContent=`Restored ${r.all.length} production${r.all.length===1?'':'s'} (${r.all.map(o=>o.prod.title).join(', ')}): ${r.all.reduce((a,o)=>a+allShots(o).length,0)} shots${r.files?`, ${r.files-r.lost} of ${r.files} photo/video files`:''}.${r.lost?' Files missing from the backup show as “File not on this iPad”.':''}`;renderProds();toast('Backup restored as new production'+(r.all.length===1?'':'s'))}
+  catch(err){msg.textContent=err.message||'Couldn’t restore that file.'}};
+$('cleanUp').onclick=async()=>{const msg=$('prodMsg');msg.textContent='Checking which files are in use…';
+  try{await saveNow();const keys=await idb.keys('media');const list=keys.filter(k=>!mediaInUse(k));
+    if(!list.length){msg.textContent='Nothing to clean up: every stored file is used by a shot.';return}
+    let bytes=0;for(const k of list){try{const b=await getMedia(k);bytes+=b&&b.size||0}catch(e){}}
+    askDelete(`Remove ${list.length} unused file${list.length===1?'':'s'}?`,`${list.length} photo/video file${list.length===1?' is':'s are'} (${mb(bytes)}) no longer attached to any shot in any production. Removing them frees that space on this iPad. This can't be undone.`,'Remove Unused Files',async()=>{
+      let n=0;for(const k of list){try{await idb.del('media',k);n++}catch(e){}}msg.textContent=`Removed ${n} unused file${n===1?'':'s'} (${mb(bytes)}).`;renderBackupCard()})}
+  catch(e){msg.textContent='Couldn’t check storage: '+(e.message||e)}};
+// ---------- presets ----------
+function renderPresets(){if(!st)return;
+  $('presetEd').innerHTML=Object.entries(PRESETS).map(([k,l])=>`<label class="lbl">${l}<textarea data-p="${k}" rows="6">${esc((st.presets[k]||[]).join('\n'))}</textarea></label>`).join('');
+  $('presetEd').querySelectorAll('[data-p]').forEach(t=>t.oninput=()=>{st.presets[t.dataset.p]=t.value.split('\n').map(x=>x.trim()).filter(Boolean);markMeta()});
+}
+
+// ---------- crew ----------
+const sortCrew=a=>a.slice().sort((x,y)=>String(x.dept).localeCompare(String(y.dept))||String(x.name).localeCompare(String(y.name)));
+let crewOrder=null;
+function renderCrew(keepOrder){if(!st)return;
+  const q=$('crewQ').value.trim().toLowerCase();
+  if(!keepOrder||!crewOrder)crewOrder=sortCrew(st.crew).map(p=>p.id);
+  for(const p of st.crew)if(!crewOrder.includes(p.id))crewOrder.push(p.id);
+  const list=crewOrder.map(id=>st.crew.find(p=>p.id===id)).filter(Boolean).filter(p=>!q||CREWF.some(([k])=>String(p[k]).toLowerCase().includes(q)));
+  $('crewTbl').innerHTML=`<thead><tr>${CREWF.map(f=>`<th>${f[1]}</th>`).join('')}<th></th></tr></thead><tbody>${list.map(p=>`<tr data-id="${esc(p.id)}">${CREWF.map(([k,l])=>`<td><input data-cf="${k}" value="${esc(p[k])}" aria-label="${l}"${k==='email'?' type="email"':k==='phone'?' type="tel"':''}></td>`).join('')}<td><button class="btn del" data-cdel aria-label="Remove ${esc(p.name)}">Remove</button></td></tr>`).join('')||`<tr><td colspan="7" class="empty">${q?'Nobody matches that search.':'No crew yet. Paste the production’s crew list above, or add people one at a time.'}</td></tr>`}</tbody>`;
+  $('crewCount').textContent=st.crew.length?`${st.crew.length} ${st.crew.length===1?'person':'people'} in ${new Set(st.crew.map(p=>p.dept).filter(Boolean)).size} departments`:'';
+  $('crewTbl').querySelectorAll('tr[data-id]').forEach(tr=>{const p=st.crew.find(x=>x.id===tr.dataset.id);
+    tr.querySelectorAll('[data-cf]').forEach(i=>i.oninput=()=>{p[i.dataset.cf]=i.value;markCrew(p)});
+    tr.querySelector('[data-cdel]').onclick=()=>{const i=st.crew.indexOf(p);st.crew.splice(i,1);markCrew(p,true);renderCrew(true);toast('Removed '+(p.name||'person'),()=>{st.crew.splice(i,0,p);markCrew(p);renderCrew(true)})}});
+}
+$('crewQ').oninput=()=>renderCrew(true);
+$('crewAdd').onclick=()=>{if(busy())return;const p={id:uid(),name:'',role:'',dept:'',phone:'',email:'',notes:''};st.crew.push(p);markCrew(p);crewOrder=[p.id,...(crewOrder||[])];$('crewQ').value='';renderCrew(true);document.querySelector(`tr[data-id="${p.id}"] input`)?.focus()};
+$('crewImp').onclick=()=>{if(busy())return;const add=parseCrew($('crewTxt').value);if(!add.length){$('crewMsg').textContent='No names found in that text.';return}
+  const old=st.crew.slice(),replace=$('crewReplace').checked;if(replace){old.forEach(p=>markCrew(p,true));st.crew=[]}
+  const seen=new Set(st.crew.map(p=>(p.name+'|'+p.email).toLowerCase()));const fresh=add.filter(p=>!seen.has((p.name+'|'+p.email).toLowerCase()));
+  st.crew.push(...fresh);fresh.forEach(p=>markCrew(p));renderCrew();$('crewTxt').value='';$('crewMsg').textContent=`Added ${fresh.length}${add.length>fresh.length?`, skipped ${add.length-fresh.length} already listed`:''}.`;
+  toast(`Added ${fresh.length} crew`,()=>{fresh.forEach(p=>markCrew(p,true));if(replace)old.forEach(p=>markCrew(p));st.crew=old;renderCrew()})};
+
+// ---------- self-test ----------
+$('runT').onclick=()=>{
+  const T=[],ok=(n,f)=>{try{T.push([n,!!f()])}catch(e){T.push([n,false])}};
+  const t=clone(st&&validState(st)&&allShots(st).length?Object.assign({},st,{orphans:undefined}):sample());
+  const someShot=allShots(t)[0];
+  ok('New shot has take 1, camera A, no media and a timestamp',()=>{const s=mkShot();return s.take==='1'&&s.cams[0].cam==='A'&&s.media.length===0&&/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(s.t)});
+  ok('Next take increments the take, keeps camera data, starts with no media',()=>{const s=Object.assign(clone(someShot),{media:[{id:'x',type:'image/jpeg',name:'a.jpg'}]}),n=nextTake(s);return +n.take===(+s.take||0)+1&&n.id!==s.id&&n.cams[0].lens===s.cams[0].lens&&!n.circled&&n.media.length===0});
+  ok('Next take does not change the original shot',()=>{const before=JSON.stringify(someShot);nextTake(someShot).cams[0].lens='999';return JSON.stringify(someShot)===before});
+  ok('A new shoot day starts blank and is numbered after the last day',()=>{const d=newDayFor([{label:'Day 14',date:'2026-12-03',shots:[1]},{label:'Day 9',date:'2026-11-20',shots:[]}]);return d.label==='Day 15'&&d.shots.length===0&&d.date>='2026-12-04'});
+  ok('Day arrows follow day numbers: Day 14 comes before Day 15 whatever the dates',()=>sortDays([{label:'Day 15',date:'2026-12-03'},{label:'Day 14',date:'2026-12-09'},{label:'Day 2',date:''}]).map(d=>d.label).join()==='Day 2,Day 14,Day 15');
+  ok('Every take of a shot shares one VFX shot ID',()=>{const o=clone(t),s=allShots(o).find(x=>shotGroup(x)),n=nextTake(s);o.days[0].shots.push(n);assignVfx(o,n);return n.vfx===s.vfx});
+  ok('Different shots never share a VFX shot ID',()=>{const o=clone(t);ensureVfxIds(o);const m=new Map();for(const s of allShots(o)){const k=shotGroup(s);if(!k)continue;if(m.has(s.vfx)&&m.get(s.vfx)!==k)return false;m.set(s.vfx,k)}return true});
+  ok('Changing a take to a different shot gives it that shot’s ID',()=>{const o=clone(t);ensureVfxIds(o);const a=allShots(o).find(x=>shotGroup(x)),b=allShots(o).find(x=>shotGroup(x)&&shotGroup(x)!==shotGroup(a));if(!b)return true;const n=nextTake(a);o.days[0].shots.push(n);assignVfx(o,n);n.scene=b.scene;n.shot=b.shot;assignVfx(o,n);return n.vfx===b.vfx&&n.vfx!==a.vfx});
+  ok('Splitting a take off into a new shot gives it a new ID',()=>{const o=clone(t);ensureVfxIds(o);const a=allShots(o).find(x=>shotGroup(x)),n=nextTake(a);o.days[0].shots.push(n);assignVfx(o,n);n.shot='ZZ';assignVfx(o,n);return n.vfx&&n.vfx!==a.vfx&&!allShots(o).some(x=>x!==n&&x.vfx===n.vfx)});
+  ok('Two devices that pick the same new ID at once are separated',()=>{const o=clone(t);ensureVfxIds(o);const a=allShots(o).find(x=>shotGroup(x));const b=mkShot({scene:'777',shot:'Q',vfx:a.vfx,t:'2099-01-01 00:00'});o.days[0].shots.push(b);const moved=resolveCollisions(o,new Set([b.id]));return moved.length===1&&b.vfx!==a.vfx&&!allShots(o).some(x=>x!==b&&x.vfx===b.vfx)});
+  ok('Two entries with the same scene, shot and take are flagged',()=>{const o=clone(t),a=allShots(o).find(x=>takeKey(x)),b=Object.assign(clone(a),{id:'d2'});o.days[0].shots.push(b);return dupesOf(o,b).length>=1&&dupesOf(o,b).some(([x])=>x===a)});
+  ok('Take 02 and take 2 count as the same take; other takes are not flagged',()=>{const o=clone(t),a=allShots(o).find(x=>takeKey(x)),b=Object.assign(clone(a),{id:'d3',take:'0'+a.take});o.days[0].shots.push(b);const c=Object.assign(clone(a),{id:'d4',take:nextFreeTake(o,a)});o.days[0].shots.push(c);return dupesOf(o,b).length>=1&&dupesOf(o,c).length===0});
+  ok('No ID until both scene and shot are filled in',()=>{const o=clone(t),s=mkShot({scene:'99'});o.days[0].shots.push(s);return assignVfx(o,s)===''});
+  ok('VFX ID prefix comes from the production name',()=>vfxPrefix('Night Ferry')==='NF'&&vfxPrefix('Arrival')==='ARR'&&vfxPrefix('')==='NX'&&vfxPrefix('Night Ferry (Sample)')==='NF');
+  ok('A new production starts with a blank Day 1 and its own ID prefix',()=>{const p=blankProd('Blue Harbor','Second unit',t.presets,null);return p.days.length===1&&p.days[0].label==='Day 1'&&allShots(p).length===0&&p.vfxPrefix==='BH'&&p.crew.length===0&&p.id!==t.id&&JSON.stringify(p.presets)===JSON.stringify(t.presets)});
+  ok('Copying the crew list into a new production gives the copies their own IDs',()=>{const p=blankProd('X','',null,t.crew);return p.crew.length===t.crew.length&&p.crew.every((c,i)=>c.id!==t.crew[i].id&&c.name===t.crew[i].name)});
+  ok('Your earlier single log moves into a production with nothing lost',()=>{const days=t.days.map(d=>({id:d.id,label:d.label,date:d.date,shots:d.shots}));const o=legacyProd({prod:{title:'Old Log',unit:'U'},presets:t.presets,crew:t.crew,vfxPrefix:'OL'},days);return validState(o)&&o.prod.title==='Old Log'&&allShots(o).length===allShots(t).length&&o.crew.length===t.crew.length&&allShots(o).every(s=>s.dayId)});
+  ok('Live updates bring in another person’s new shot and edits',()=>{const a=mkShot({id:'a',scene:'1',shot:'A'}),b=mkShot({id:'b',scene:'2',shot:'B'});const r=reconcile([a],[{id:'a',data:Object.assign(clone(a),{notes:'edited elsewhere'})},{id:'b',data:clone(b)}],new Set(),normShot);return r.items.length===2&&a.notes==='edited elsewhere'&&r.changed.has('a')&&r.changed.has('b')});
+  ok('Live updates never overwrite a shot you are still saving',()=>{const a=mkShot({id:'a',notes:'mine'});reconcile([a],[{id:'a',data:Object.assign(clone(a),{notes:'theirs'})}],new Set(['a']),normShot);const r2=reconcile([a],[{id:'a',pending:true,data:Object.assign(clone(a),{notes:'theirs'})}],new Set(),normShot);return a.notes==='mine'&&r2.items.length===1});
+  ok('A shot deleted on another device disappears here; one you just made stays',()=>{const a=mkShot({id:'a'}),b=mkShot({id:'b'});const r=reconcile([a,b],[],new Set(['b']),normShot);return r.items.length===1&&r.items[0].id==='b'});
+  ok('Long video clips are accepted (up to 4 GB each)',()=>tooBig({name:'IMG_2231.MOV',size:148*1048576})===''&&tooBig({name:'a.jpg',size:4*1048576})===''&&/4 GB/.test(tooBig({name:'huge.mov',size:5*1024*1048576})));
+  ok('Deleting a production needs its exact name typed',()=>typedOk('Night Ferry','  night ferry ')&&!typedOk('Night Ferry','Night')&&!typedOk('',''));
+  ok('Full backup lists every photo and video with a safe file path',()=>{const o=clone(t);allShots(o)[0].media.push({id:'abc',name:'IMG 01 (final).jpg',type:'image/jpeg'},{id:'def',name:'clip.mov',type:'video/quicktime'});const m=backupManifest(o);return m.length===allShots(o).reduce((a,s)=>a+s.media.length,0)&&m.every(x=>/^media\/[A-Za-z0-9_-]+-[\p{L}\p{N}._-]+$/u.test(x.path))&&new Set(m.map(x=>x.path)).size===m.length});
+  ok('Restored backups keep every day, shot and crew member',()=>{const back=migrate(JSON.parse(serial(t)));return validState(back)&&back.days.length===t.days.length&&allShots(back).length===allShots(t).length&&back.crew.length===t.crew.length});
+  ok('Old single-day backups convert to shoot days',()=>{const o=migrate({prod:{title:'X',day:'Day 3'},shots:[mkShot()],presets:{}});return validState(o)&&o.days[0].label==='Day 3'&&o.days[0].shots.length===1&&Array.isArray(o.crew)});
+  ok('Import rejects text that is not a backup',()=>!validState(migrate({foo:1}))&&!validState(null));
+  ok('CSV escapes commas, quotes and line breaks',()=>csvCell('a,"b"\nc')==='"a,""b""\nc"'&&csvCell('plain')==='plain');
+  ok('Export has one row per camera per take, across all days',()=>shotRows(t.days).length===t.days.reduce((a,d)=>a+d.shots.reduce((b,s)=>b+s.cams.length,0),0));
+  ok('FileMaker field names are clean (letters and digits only)',()=>Object.keys(shotRows(t.days)[0]).every(k=>/^[A-Za-z][A-Za-z0-9]*$/.test(k)));
+  ok('Crew paste reads a header row in any column order',()=>{const p=parseCrew('Email\tName\tDepartment\tPosition\na@x.com\tAna Ruiz\tCamera\tDIT\nb@x.com\tBo Lee\tGrip\tKey Grip');return p.length===2&&p[0].name==='Ana Ruiz'&&p[0].role==='DIT'&&p[1].dept==='Grip'&&p[0].email==='a@x.com'});
+  ok('Crew paste reads comma lists with quoted commas, no header',()=>{const p=parseCrew('"Doe, Jane",Producer,Production,555-0199,jane@x.com');return p.length===1&&p[0].name==='Doe, Jane'&&p[0].phone==='555-0199'});
+  ok('Session-only uploads are left out of saved data',()=>{const s=mkShot({media:[{id:'a',temp:true,url:'blob:x',type:'image/png',name:'t.png'},{id:'b',url:'/_blob/b',type:'image/png',name:'k.png'}]});const o=JSON.parse(serial(s));return o.media.length===1&&o.media[0].id==='b'});
+  ok('Photos and video show only from this iPad’s own storage',()=>mediaSrc({id:'nope',url:'javascript:alert(1)'})==='');
+  const H=3600e3,T0=Date.parse('2026-12-03T10:00:00');
+  ok('Backup reminder: nothing is due when nothing changed',()=>!backupDue({every:'h4',last:T0-10*H,changed:0},T0));
+  ok('Backup reminder: due once the chosen hours have passed since the last backup',()=>backupDue({every:'h4',last:T0-5*H,changed:T0-H},T0)&&!backupDue({every:'h4',last:T0-3*H,changed:T0-H},T0));
+  ok('Backup reminder: “Later” holds it off until the snooze ends',()=>!backupDue({every:'h1',last:T0-5*H,changed:T0-H,snooze:T0+H},T0)&&backupDue({every:'h1',last:T0-5*H,changed:T0-H,snooze:T0-1},T0));
+  ok('Backup reminder: once a day, after 10 new shots, and off all behave',()=>backupDue({every:'day',last:T0-30*H,changed:T0-H},T0)&&!backupDue({every:'day',last:T0-H,changed:T0-1},T0)&&backupDue({every:'shots10',last:T0-H,changed:T0-1,shots:10},T0)&&!backupDue({every:'shots10',last:T0-H,changed:T0-1,shots:3},T0)&&!backupDue({every:'off',last:0,changed:T0},T0));
+  ok('Backup reminder: the first backup is due as soon as there are changes',()=>backupDue({every:'day',last:0,changed:T0-1},T0));
+  ok('Search finds shots by lens, notes and photo caption',()=>{const s=mkShot({notes:'chrome ball at mark 3',cams:[Object.assign(blankCam(),{lens:'135'})],media:[{cap:'witness angle',name:'IMG_1.jpg'}]});return matches(s,'135')&&matches(s,'CHROME')&&matches(s,'witness')&&!matches(s,'zzz')});
+  ok('Sort orders scenes numerically (2 before 10)',()=>sortShots([mkShot({scene:'10'}),mkShot({scene:'2'})])[0].scene==='2');
+  ok('Text with <script> is shown as text, not run',()=>esc('<script>')==='&lt;script&gt;');
+  ok('File names are made safe for every computer',()=>safeName('Nexus: Night/Ferry #2')==='Nexus Night Ferry 2');
+  ok('Settings save on this iPad',()=>{localStorage.setItem('nexus-t','1');const r=localStorage.getItem('nexus-t')==='1';localStorage.removeItem('nexus-t');return r});
+  T.push(['Installed to the Home Screen (keeps data safe, opens offline)',standalone()],['Works offline (app saved on this iPad)',!!(navigator.serviceWorker&&navigator.serviceWorker.controller)],['Storage protected from automatic clean-up',persisted],['On-device storage available',!!window.indexedDB]);
+  const pass=T.filter(x=>x[1]).length;
+  $('tRes').innerHTML=`<thead><tr><th>Check</th><th>Result</th></tr></thead><tbody>${T.map(([n,p])=>`<tr><td>${esc(n)}</td><td class="${p?'pass':'fail'}">${p?'Pass':'Fail'}</td></tr>`).join('')}<tr><td><b>${pass} of ${T.length} passed</b></td><td></td></tr></tbody>`;
+};
+
+function renderAll(){renderProdSel();renderDays();renderList();renderEd();renderRep();if($('v-crew').classList.contains('on'))renderCrew();if($('v-presets').classList.contains('on'))renderPresets();if($('v-prods').classList.contains('on'))renderProds()}
+// ---------- backup settings card ----------
+async function renderBackupCard(){const s=$('bkEvery');if(!s)return;
+  s.innerHTML=Object.entries(BK_EVERY).map(([k,[l]])=>`<option value="${k}"${ui.backup.every===k?' selected':''}>${l}</option>`).join('');
+  let used='';try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();used=` · Nexus is using ${mb(e.usage||0)} on this iPad`}}catch(e){}
+  $('bkInfo').textContent=`Last backup: ${ago(ui.backup.last)}${ui.backup.changed?' · changes since then':' · no changes since'}${used}`}
+$('bkEvery').onchange=e=>{ui.backup.every=e.target.value;ui.backup.snooze=0;saveUI();renderBackupCard();checkBackup()};
+$('bkNow').onclick=async()=>{const b=$('bkNow');b.disabled=true;const t=b.textContent;try{b.textContent='Preparing…';ui.backup.changed=ui.backup.changed||Date.now();await saveNow();ready=null;await prepareBackup();b.textContent=t;b.disabled=false;
+  if(ready){const ok=await saveFile(ready.name,ready.blob,'application/zip');if(ok){ui.backup.last=Date.now();ui.backup.changed=0;ui.backup.shots=0;saveUI();ready=null;renderBackupBar();renderBackupCard()}}}finally{b.textContent=t;b.disabled=false}};
+$('bkGo').onclick=()=>shareBackup();
+$('bkLater').onclick=()=>{ui.backup.snooze=Date.now()+3600e3;saveUI();renderBackupBar();toast('I’ll remind you again in an hour')};
+const _showTab=showTab;
+
+// ---------- start ----------
+(async()=>{
+  $('inst').hidden=standalone();
+  try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}}catch(e){}
+  let saved=null;try{saved=await idb.get('kv','state')}catch(e){setSync('This browser blocked on-device storage. Install Nexus to the Home Screen.')}
+  LOC=saved&&saved.prods?saved:{prods:{}};
+  for(const k of Object.keys(LOC.prods)){const o=migrate(LOC.prods[k]);if(validState(o))LOC.prods[k]=o;else delete LOC.prods[k]}
+  if(!Object.keys(LOC.prods).length){const p=sample();LOC.prods[p.id]=p;ui.prod=p.id;await saveNow().catch(()=>{})}
+  refreshPL();openProduction(LOC.prods[ui.prod]?ui.prod:Object.keys(LOC.prods)[0]);
+  setSync(navigator.onLine?'Saved on this iPad':'Offline · saved on this iPad');
+  renderBackupCard();checkBackup();
+  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body></html>
